@@ -8,23 +8,6 @@ export declare const pushMeetingLive: import("firebase-functions/core").CloudFun
     meetingId: string;
 }>>;
 /**
- * 🛡️ DEPRECATED DUPLICATE TRIGGERS:
- * Deployed under old names in Firebase (alertMeetingPush, sendMeetingNotification, sendMeetingPush, meetingPushV1).
- * Replaced with no-ops here so when deployed they will NEVER send duplicate notifications.
- */
-export declare const alertMeetingPush: import("firebase-functions/core").CloudFunction<import("firebase-functions/v2/firestore").FirestoreEvent<import("firebase-functions/v2/firestore").QueryDocumentSnapshot | undefined, {
-    churchId: string;
-    meetingId: string;
-}>>;
-export declare const sendMeetingNotification: import("firebase-functions/core").CloudFunction<import("firebase-functions/v2/firestore").FirestoreEvent<import("firebase-functions/v2/firestore").QueryDocumentSnapshot | undefined, {
-    churchId: string;
-    meetingId: string;
-}>>;
-export declare const sendMeetingPush: import("firebase-functions/core").CloudFunction<import("firebase-functions/v2/firestore").FirestoreEvent<import("firebase-functions/v2/firestore").QueryDocumentSnapshot | undefined, {
-    churchId: string;
-    meetingId: string;
-}>>;
-/**
  * 🙏 MANDATORY NOTIFICATION: ADMIN NOTIFIED OF EVERY PRAYER REQUEST
  * Triggered automatically whenever a member submits a prayer request in Firestore.
  * Always notifies church admins (public or private), clearly showing which specific member submitted it.
@@ -193,5 +176,4 @@ export declare const onEventUpdatedForVolunteers: import("firebase-functions/cor
     eventId: string;
 }>>;
 export declare const scheduledVolunteerReminders: import("firebase-functions/v2/scheduler").ScheduleFunction;
-export declare const triggerVolunteerPushTestHttp: import("firebase-functions/v2/https").HttpsFunction;
 //# sourceMappingURL=notifications.d.ts.map

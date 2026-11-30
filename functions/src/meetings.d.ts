@@ -15,8 +15,4 @@ export declare const createZoomMeeting: import("firebase-functions/v2/https").Ca
     password: any;
     startUrl: any;
 }>, unknown>;
-/**
- * 🔗 HTTP Trigger Alternative for createZoomMeeting
- */
-export declare const createZoomMeetingHttp: import("firebase-functions/v2/https").HttpsFunction;
 //# sourceMappingURL=meetings.d.ts.map

@@ -86,21 +86,6 @@ export const pushMeetingLive = onDocumentCreated('churches/{churchId}/online_mee
 });
 
 /**
- * 🛡️ DEPRECATED DUPLICATE TRIGGERS:
- * Deployed under old names in Firebase (alertMeetingPush, sendMeetingNotification, sendMeetingPush, meetingPushV1).
- * Replaced with no-ops here so when deployed they will NEVER send duplicate notifications.
- */
-export const alertMeetingPush = onDocumentCreated('churches/{churchId}/online_meetings/{meetingId}', async () => {
-  console.log('alertMeetingPush is deprecated; handled by pushMeetingLive');
-});
-export const sendMeetingNotification = onDocumentCreated('churches/{churchId}/online_meetings/{meetingId}', async () => {
-  console.log('sendMeetingNotification is deprecated; handled by pushMeetingLive');
-});
-export const sendMeetingPush = onDocumentCreated('churches/{churchId}/online_meetings/{meetingId}', async () => {
-  console.log('sendMeetingPush is deprecated; handled by pushMeetingLive');
-});
-
-/**
  * 🙏 MANDATORY NOTIFICATION: ADMIN NOTIFIED OF EVERY PRAYER REQUEST
  * Triggered automatically whenever a member submits a prayer request in Firestore.
  * Always notifies church admins (public or private), clearly showing which specific member submitted it.
@@ -3268,34 +3253,5 @@ export const scheduledVolunteerReminders = onSchedule(
         }
       }
     } catch (err) { console.error('Error in scheduledVolunteerReminders cron:', err); }
-  }
-);
-
-export const triggerVolunteerPushTestHttp = onRequest(
-  { cors: true, region: 'asia-south1' },
-  async (req, res) => {
-    try {
-      const db = getFirestore();
-      const messaging = getMessaging();
-      const action = String(req.query.action || 'admin_test');
-      const churchId = String(req.query.churchId || 'default');
-      const memberId = String(req.query.memberId || '');
-      if (action === 'admin_test') {
-        const { tokens, adminUids } = await resolveVolunteerAdminTokens(db, churchId);
-        const sendRes = await sendHighPriorityPush(messaging, tokens, '📋 [Test] Volunteer Application Received', 'This is a test notification verifying Church Admin volunteer alert delivery.', { type: 'volunteer_application_admin', churchId, applicationId: 'test_app_id', screen: 'AdminRoot', targetTab: 'Volunteer Management' }, 'church_alerts');
-        res.status(200).json({ success: true, action, churchId, adminUids, resolvedTokensCount: tokens.length, result: sendRes });
-        return;
-      }
-      if (action === 'member_test') {
-        if (!memberId) { res.status(400).json({ success: false, error: 'memberId is required for member_test' }); return; }
-        const tokens = await resolveVolunteerMemberTokens(db, churchId, memberId);
-        const sendRes = await sendHighPriorityPush(messaging, tokens, '🎉 [Test] Volunteer Application Approved!', 'This is a test notification verifying Member volunteer approval delivery.', { type: 'volunteer_application_member', churchId, applicationId: 'test_app_id', status: 'approved', screen: 'Volunteer' }, 'church_alerts');
-        res.status(200).json({ success: true, action, churchId, memberId, resolvedTokensCount: tokens.length, result: sendRes });
-        return;
-      }
-      res.status(400).json({ success: false, error: 'Invalid action.' });
-    } catch (err: any) {
-      res.status(500).json({ success: false, error: err?.message || String(err) });
-    }
   }
 );
