@@ -475,14 +475,15 @@ export const onServiceAssignmentResponded = onDocumentUpdated({
 });
 /**
  * ⏰ 3. ASSIGNMENT TIMEOUT CHECKER CRON JOB
- * Dedicated Cloud Scheduler running every 5 minutes.
+ * Dedicated Cloud Scheduler running every 15 minutes.
  * Scans active queues with status == 'pending' and marks candidates as 'timed_out'
  * if their deadline has elapsed, allowing the cascade trigger above to take over.
  */
 export const checkServiceAssignmentTimeoutsCron = onSchedule({
-    schedule: '*/5 * * * *',
+    schedule: '*/15 * * * *',
     timeZone: 'Asia/Kolkata',
     region: 'asia-south1',
+    maxInstances: 3,
 }, async () => {
     try {
         console.log('[RosterCron] Checking service assignment timeouts...');

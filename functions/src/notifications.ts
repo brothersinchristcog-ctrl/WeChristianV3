@@ -426,9 +426,9 @@ export const pushPrayerRequestApproved = onDocumentUpdated('churches/{churchId}/
 
 /**
  * ⏱ CHECK ONLINE MEETINGS (CRON JOB)
- * Cron Job: Runs every minute to check if any online meeting is starting now (or within 5 minutes)
+ * Cron Job: Runs every 5 minutes to check if any online meeting is starting now (or within 5 minutes)
  */
-export const monitorMeetingLive = onSchedule('* * * * *', async (event) => {
+export const monitorMeetingLive = onSchedule({ schedule: '*/5 * * * *', maxInstances: 3 }, async (event) => {
   const db = getFirestore();
   const now = new Date();
   const fiveMinsAgo = new Date(now.getTime() - 5 * 60 * 1000);
@@ -580,13 +580,6 @@ export const monitorMeetingLive = onSchedule('* * * * *', async (event) => {
           console.error(`Error checking scheduled quizzes for church ${churchId}:`, quizErr);
         }
       }
-    }
-
-    // ─── 4. Check Super Admin Daily Bible Quiz Scheduled Notification ───
-    try {
-      await sendDailyQuizNotificationInternal(false);
-    } catch (dailySchedErr) {
-      console.warn('Notice checking daily quiz schedule in monitorMeetingLive:', dailySchedErr);
     }
   } catch (error) {
     console.error('Error in checkOnlineMeetings cron job:', error);
@@ -1088,7 +1081,7 @@ export const automatedDailyQuiz = onSchedule({ schedule: '0 6 * * *', timeZone: 
  * Ensures that if Super Admin configured a custom delivery time or a temporary network glitch occurred at 06:00,
  * the daily quiz is automatically delivered as soon as the scheduled time is reached.
  */
-export const periodicDailyQuizSafetyNet = onSchedule({ schedule: '*/15 5-9 * * *', timeZone: 'Asia/Kolkata' }, async (event) => {
+export const periodicDailyQuizSafetyNet = onSchedule({ schedule: '*/15 5-11 * * *', timeZone: 'Asia/Kolkata', maxInstances: 3 }, async (event) => {
   await sendDailyQuizNotificationInternal(false);
 });
 
@@ -3231,7 +3224,7 @@ export const onEventUpdatedForVolunteers = onDocumentUpdated(
 );
 
 export const scheduledVolunteerReminders = onSchedule(
-  { schedule: '*/30 * * * *', timeZone: 'Asia/Kolkata', region: 'asia-south1' },
+  { schedule: '0 * * * *', timeZone: 'Asia/Kolkata', region: 'asia-south1', maxInstances: 3 },
   async () => {
     const db = getFirestore();
     const messaging = getMessaging();
@@ -3252,7 +3245,7 @@ export const scheduledVolunteerReminders = onSchedule(
           try { eventTimestamp = new Date(`${dateStr}T${timeStr.includes(':') ? timeStr.split(' ')[0] : '10:00'}:00`).getTime(); if (isNaN(eventTimestamp)) eventTimestamp = new Date(dateStr).getTime(); } catch (_) { continue; }
           const diffHours = (eventTimestamp - now.getTime()) / (1000 * 60 * 60);
           const is24hWindow = diffHours >= 23 && diffHours <= 25;
-          const is2hWindow = diffHours >= 1.5 && diffHours <= 2.5;
+          const is2hWindow = diffHours >= 1.4 && diffHours <= 2.6;
           if (!is24hWindow && !is2hWindow) continue;
           const volSnap = await db.collection('churches').doc(churchId).collection('volunteer_applications').where('eventId', '==', eDoc.id).where('status', '==', 'approved').get();
           if (volSnap.empty) continue;

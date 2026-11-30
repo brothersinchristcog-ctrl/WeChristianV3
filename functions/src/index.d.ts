@@ -77,7 +77,7 @@ export declare const uploadEventImage: import("firebase-functions/v2/https").Cal
 }>, unknown>;
 /**
  * ⏰ YOUTUBE LIVE CHECK SCHEDULER
- * Runs every 5 minutes to check if YouTube channel is live
+ * Runs every 15 minutes to check if YouTube channel is live
  */
 export declare const checkYouTubeLive: import("firebase-functions/v2/scheduler").ScheduleFunction;
 /**

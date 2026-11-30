@@ -211,7 +211,7 @@ export const weCelebrationWishCreatedTrigger = functions.region('asia-south1').f
         totalWishes: FieldValue.increment(1)
     }, { merge: true });
 });
-export const weCelebrationBatchedWishes = functions.pubsub.schedule('*/10 * * * *').onRun(async (context) => {
+export const weCelebrationBatchedWishes = functions.pubsub.schedule('*/30 * * * *').onRun(async (context) => {
     await runBatchedWishesSweep();
     return null;
 });

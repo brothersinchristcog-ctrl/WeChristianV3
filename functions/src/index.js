@@ -1087,9 +1087,9 @@ async function fetchPage(url) {
 }
 /**
  * ⏰ YOUTUBE LIVE CHECK SCHEDULER
- * Runs every 5 minutes to check if YouTube channel is live
+ * Runs every 15 minutes to check if YouTube channel is live
  */
-export const checkYouTubeLive = onSchedule('*/5 * * * *', async (event) => {
+export const checkYouTubeLive = onSchedule({ schedule: '*/15 * * * *', maxInstances: 3 }, async (event) => {
     try {
         console.log('⏰ Checking YouTube Live status...');
         const url = 'https://www.youtube.com/@Brothersinchristfellowship/live';
@@ -1107,13 +1107,20 @@ export const checkYouTubeLive = onSchedule('*/5 * * * *', async (event) => {
         const liveRef = db.collection('churches').doc(DEFAULT_CHURCH_ID).collection('settings').doc('youtube_live');
         const liveSnap = await liveRef.get();
         const prevState = liveSnap.exists ? liveSnap.data() : { isLive: false };
-        // Save new state
-        await liveRef.set({
-            isLive,
-            url: liveUrl,
-            videoId: videoId || '',
-            lastChecked: FieldValue.serverTimestamp()
-        }, { merge: true });
+        // Save new state only when status/stream metadata actually changed
+        const nextVideoId = videoId || '';
+        const stateChanged = !liveSnap.exists ||
+            Boolean(prevState?.isLive) !== isLive ||
+            String(prevState?.videoId || '') !== nextVideoId ||
+            String(prevState?.url || '') !== liveUrl;
+        if (stateChanged) {
+            await liveRef.set({
+                isLive,
+                url: liveUrl,
+                videoId: nextVideoId,
+                lastChecked: FieldValue.serverTimestamp()
+            }, { merge: true });
+        }
         // State transition: was offline, now live!
         if (isLive && !prevState?.isLive) {
             console.log('🚨 YouTube Live Stream detected! Sending notifications...');

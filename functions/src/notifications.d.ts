@@ -42,7 +42,7 @@ export declare const pushPrayerRequestApproved: import("firebase-functions/core"
 }>>;
 /**
  * ⏱ CHECK ONLINE MEETINGS (CRON JOB)
- * Cron Job: Runs every minute to check if any online meeting is starting now (or within 5 minutes)
+ * Cron Job: Runs every 5 minutes to check if any online meeting is starting now (or within 5 minutes)
  */
 export declare const monitorMeetingLive: import("firebase-functions/v2/scheduler").ScheduleFunction;
 /**

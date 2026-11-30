@@ -804,6 +804,35 @@ async function syncSingleMemberLocationDoc(
   return { geocoded: geocodedNow, fromCache, status: geocodeStatus };
 }
 
+const LOCATION_SYNC_RELEVANT_FIELDS = [
+  'village',
+  'city',
+  'mailingCity',
+  'district',
+  'county',
+  'state',
+  'mailingState',
+  'postalCode',
+  'mailingPostalCode',
+  'pincode',
+  'zip',
+  'country',
+  'mailingCountry',
+  'residentialAddress',
+  'mailingStreet',
+  'address',
+  'street',
+  'name',
+  'firstName',
+  'lastName',
+  'uid',
+  'profileImage',
+  'photoUrl',
+  'avatarUrl',
+  'phone',
+  'phoneNumber',
+] as const;
+
 /**
  * Trigger: Auto-syncs and geocodes member location when a Member profile is created/updated/deleted.
  */
@@ -812,12 +841,14 @@ export const onChurchMemberLocationWrite = onDocumentWritten(
     document: 'churches/{churchId}/members/{memberId}',
     region: REGION,
     secrets: [GOOGLE_MAPS_GEOCODING_KEY],
+    maxInstances: 10,
   },
   async (event) => {
     const churchId = event.params.churchId;
     const memberId = event.params.memberId;
     const db = getFirestore();
 
+    const beforeSnap = event.data?.before;
     const afterSnap = event.data?.after;
     if (!afterSnap || !afterSnap.exists) {
       await Promise.allSettled([
@@ -834,8 +865,18 @@ export const onChurchMemberLocationWrite = onDocumentWritten(
       return;
     }
 
-    const apiKey = GOOGLE_MAPS_GEOCODING_KEY.value() || '';
     const memberData = afterSnap.data() || {};
+    if (beforeSnap?.exists) {
+      const beforeData = beforeSnap.data() || {};
+      const hasRelevantChange = LOCATION_SYNC_RELEVANT_FIELDS.some(
+        (field) => cleanStr(beforeData[field]) !== cleanStr(memberData[field])
+      );
+      if (!hasRelevantChange) {
+        return;
+      }
+    }
+
+    const apiKey = GOOGLE_MAPS_GEOCODING_KEY.value() || '';
 
     // Look up active care cell membership so care cell link is preserved cleanly
     let careCellMeta:
