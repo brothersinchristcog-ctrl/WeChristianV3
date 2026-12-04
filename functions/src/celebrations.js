@@ -3,6 +3,7 @@ import { onRequest } from 'firebase-functions/v2/https';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
+import { isChurchActive, isChurchSubscriptionActive } from './utils/subscriptionGuard.js';
 const getDb = () => getFirestore();
 const getMsg = () => getMessaging();
 /**
@@ -47,6 +48,8 @@ async function runDailyCelebrationsSweep() {
     const churchesSnap = await getDb().collection('churches').get();
     for (const churchDoc of churchesSnap.docs) {
         const churchId = churchDoc.id;
+        if (!isChurchSubscriptionActive(churchDoc.data(), churchId))
+            continue;
         // Fetch all members for this church
         const membersSnap = await getDb().collection('churches').doc(churchId).collection('members').get();
         const celebrantsMap = new Map();
@@ -202,7 +205,10 @@ export const weCelebrationWishCreatedTrigger = functions.region('asia-south1').f
     if (!targetCelebrantId)
         return; // Not targeted to a specific celebrant
     const { churchId, dateId } = context.params;
-    const celebrantRef = getDb().collection('churches').doc(churchId)
+    const db = getDb();
+    if (!(await isChurchActive(db, churchId)))
+        return;
+    const celebrantRef = db.collection('churches').doc(churchId)
         .collection('live_celebrations').doc(dateId)
         .collection('celebrants').doc(targetCelebrantId);
     // Safely increment counters
@@ -211,7 +217,7 @@ export const weCelebrationWishCreatedTrigger = functions.region('asia-south1').f
         totalWishes: FieldValue.increment(1)
     }, { merge: true });
 });
-export const weCelebrationBatchedWishes = functions.pubsub.schedule('*/10 * * * *').onRun(async (context) => {
+export const weCelebrationBatchedWishes = functions.pubsub.schedule('*/30 * * * *').onRun(async (context) => {
     await runBatchedWishesSweep();
     return null;
 });
@@ -237,7 +243,14 @@ async function runBatchedWishesSweep() {
         console.log('No celebrants with unnotified wishes.');
         return;
     }
+    const db = getDb();
+    const activeChurchMemo = new Map();
     for (const doc of celebrantsQuery.docs) {
+        const pathParts = doc.ref.path.split('/');
+        const docChurchId = pathParts.length >= 2 ? pathParts[1] : '';
+        if (docChurchId && !(await isChurchActive(db, docChurchId, { localMemo: activeChurchMemo }))) {
+            continue;
+        }
         const data = doc.data();
         let tokens = data.fcmTokens || [];
         const unnotified = data.unnotifiedWishes || 0;

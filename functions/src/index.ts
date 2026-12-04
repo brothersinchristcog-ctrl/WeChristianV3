@@ -1,14 +1,16 @@
-import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
+import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as functionsCompat from 'firebase-functions/v1';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { getStorage } from 'firebase-admin/storage';
-import { SalesforceBackend } from './services/SalesforceBackend.js';
 import { sendWhatsAppTemplateInternal } from './whatsapp.js';
-import { generateCelebrationImage } from './imageGenerator.js';
 import { randomUUID } from 'crypto';
+import {
+  getActiveChurches,
+  isChurchActive,
+} from './utils/subscriptionGuard.js';
 export {
   weCelebrationDailySweepV3,
   weCelebrationWishCreatedTrigger,
@@ -16,6 +18,24 @@ export {
   executeBatchedWishes,
   triggerMorningCelebrations
 } from './celebrations.js';
+
+export {
+  createZoomMeeting
+} from './meetings.js';
+
+export {
+  sendWAGreetingLatest
+} from './whatsapp.js';
+
+export {
+  getYoutubeAuthUrl,
+  youtubeOAuthCallback,
+  getYouTubeChannelStatus,
+  disconnectYouTubeChannel,
+  createZoomWithYouTubeLive,
+  checkYouTubeLiveStatus,
+  startZoomLiveStream
+} from './youtubeLive.js';
 
 // Initialize Firebase Admin once at top level
 initializeApp();
@@ -26,21 +46,9 @@ const DEFAULT_CHURCH_ID = 'KhmBeNWxlrxwS1hGhuw';
 // Lazy initialization helpers
 let _db: any;
 let _messaging: any;
-let _sfBackend: SalesforceBackend;
 
 const getDb = () => _db || (_db = getFirestore());
 const getMsg = () => _messaging || (_messaging = getMessaging());
-const getSf = () => {
-  if (!_sfBackend) {
-    _sfBackend = new SalesforceBackend({
-      consumerKey: process.env.SF_CONSUMER_KEY || '',
-      username: process.env.SF_USERNAME || '',
-      loginUrl: process.env.SF_LOGIN_URL || 'https://test.salesforce.com',
-      privateKey: (process.env.SF_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
-    });
-  }
-  return _sfBackend;
-};
 
 // Helper to remove HTML tags from rich text before sending push notifications
 const stripHtml = (html: string) => {
@@ -49,174 +57,64 @@ const stripHtml = (html: string) => {
 };
 
 /**
- * 📖 GET DAILY PROMISE
- */
-export const getDailyPromise = onCall({ invoker: 'public' }, async (request) => {
-  try {
-    const promise = await getSf().getDailyPromise();
-    return { success: true, data: promise };
-  } catch (error: any) {
-    console.error('getDailyPromise Error:', error);
-    throw new HttpsError('internal', error.message);
-  }
-});
-
-/**
- * 📅 GET UPCOMING EVENTS
- */
-export const getUpcomingEvents = onCall({ invoker: 'public' }, async (request) => {
-  try {
-    const limit = request.data?.limit || 5;
-    const events = await getSf().getUpcomingEvents(limit);
-    return { success: true, data: events };
-  } catch (error: any) {
-    console.error('getUpcomingEvents Error:', error);
-    throw new HttpsError('internal', error.message);
-  }
-});
-
-/**
- * 🛡️ CHECK CONTACT EXISTS
- */
-export const checkContactExists = onCall({ invoker: 'public' }, async (request) => {
-  try {
-    const phone = request.data?.phone;
-    if (!phone) {
-      throw new HttpsError('invalid-argument', 'Phone number is required');
-    }
-    const result = await getSf().checkContact(phone);
-    return { success: true, ...result };
-  } catch (error: any) {
-    console.error('checkContactExists Error:', error);
-    throw new HttpsError('internal', error.message);
-  }
-});
-
-/**
- * 🔔 NOTIFY MEMBERS
- */
-export const notifyMembersV2 = onRequest(async (request, response) => {
-  const { title, body, target, type } = request.body;
-  if (!title || !body) {
-    response.status(400).send({ success: false, error: 'Missing title or body' });
-    return;
-  }
-
-  try {
-    console.log(`🔔 Sending Notification: [${title}] to [${target || 'All'}]`);
-    let query: any = getDb().collection('users');
-    if (target && target !== 'all') {
-      query = query.where('cellGroup', '==', target);
-    }
-
-    const snapshot = await query.get();
-    const tokenSet = new Set<string>();
-    snapshot.forEach((doc: any) => {
-      const data = doc.data();
-      if (data.fcmToken) tokenSet.add(data.fcmToken);
-    });
-
-    const tokens = Array.from(tokenSet);
-    if (tokens.length === 0) {
-      response.status(200).send({ success: true, message: 'No registered tokens found' });
-      return;
-    }
-
-    const message = {
-      notification: { title, body },
-      data: { type: type || 'general' },
-      android: {
-        priority: 'high' as const,
-        notification: {
-          sound: 'default',
-          priority: 'max' as const,
-          channelId: 'church_alerts'
-        }
-      },
-      apns: {
-        headers: {
-          'apns-priority': '10'
-        },
-        payload: {
-          aps: {
-            sound: 'default',
-            badge: 1
-          }
-        }
-      },
-      tokens: tokens
-    };
-
-    const fcmResponse = await getMsg().sendEachForMulticast(message);
-    console.log(`✅ Push Sent: ${fcmResponse.successCount} success, ${fcmResponse.failureCount} failed`);
-    response.status(200).send({ 
-      success: true, sent: fcmResponse.successCount, failed: fcmResponse.failureCount 
-    });
-  } catch (error: any) {
-    console.error('notifyMembers Error:', error);
-    response.status(500).send({ success: false, error: error.message });
-  }
-});
-
-/**
  * ⏰ AUTOMATED DAILY PROMISE SCHEDULER
  * Scheduled to run every day at 07:00 AM IST (01:30 AM UTC)
  */
-export const automatedDailyPromise = onSchedule({ schedule: '0 5 * * *', timeZone: 'Asia/Kolkata' }, async (event) => {
+export const automatedDailyPromise = onSchedule({ schedule: '0 7 * * *', timeZone: 'Asia/Kolkata' }, async (event) => {
   try {
-    console.log('⏰ Running automatedDailyPromise scheduler...');
+    console.log('⏰ Running automatedDailyPromise scheduler for all churches...');
     const db = getDb();
     
-    // Check if enabled
-    const settingsDoc = await db.collection('churches').doc(DEFAULT_CHURCH_ID).collection('settings').doc('notifications').get();
-    const settings = settingsDoc.data();
-    if (settings && settings.dailyPromise && settings.dailyPromise.enabled === false) {
-      console.log('🛑 Daily Promise automation is disabled.');
-      return;
-    }
-
+    // Get date in IST
     const today = new Date(new Date().toLocaleString("en-US", {timeZone: "Asia/Kolkata"}));
     const dStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    
-    const promiseSnap = await db.collection('churches').doc(DEFAULT_CHURCH_ID).collection('promises').where('date', '==', dStr).limit(1).get();
-    
-    if (promiseSnap.empty) {
-      console.log('⚠️ No daily promise found in Firestore for today (' + dStr + ').');
-      return;
-    }
-
-    const promise = promiseSnap.docs[0].data();
     const dateStr = today.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
     
-    // Fallbacks for content based on app schema
-    const content = promise.textEn || promise.text || promise.Promises__c || promise.Promise_text_telugu__c || 'Grace and Peace be multiplied to you today.';
+    // Fetch active subscribed churches only
+    const activeChurches = await getActiveChurches(db);
 
-    // Pushed to broadcasts collection
-    await db.collection('churches').doc(DEFAULT_CHURCH_ID).collection('broadcasts').add({
-      title: '📖 Today\'s Promise · ఈ రోజు వాగ్దానం',
-      content: content,
-      date: dateStr,
-      type: 'announcement',
-      silent: true,
-      createdAt: FieldValue.serverTimestamp()
-    });
+    for (const churchDoc of activeChurches) {
+      const churchId = churchDoc.id;
+      
+      // Check if disabled for this specific church
+      const settingsDoc = await db.collection('churches').doc(churchId).collection('settings').doc('notifications').get();
+      const settings = settingsDoc.data();
+      if (settings && settings.dailyPromise && settings.dailyPromise.enabled === false) {
+        console.log(`🛑 Daily Promise automation is disabled for church: ${churchId}`);
+        continue;
+      }
 
-    // Send push notification
-    const snapshot = await db.collection('users').get();
-    const tokenSet = new Set<string>();
-    snapshot.forEach((doc: any) => {
-      const data = doc.data();
-      if (data.fcmToken) tokenSet.add(data.fcmToken);
-    });
+      // Check if there's a promise for today for this church
+      const promiseSnap = await db.collection('churches').doc(churchId).collection('promises').where('date', '==', dStr).limit(1).get();
+      
+      if (promiseSnap.empty) {
+        console.log(`⚠️ No daily promise found in Firestore for today (${dStr}) for church: ${churchId}`);
+        continue;
+      }
 
-    const tokens = Array.from(tokenSet);
-    if (tokens.length > 0) {
+      const promise = promiseSnap.docs[0].data();
+      
+      // Fallbacks for content based on app schema
+      const content = promise.verse || promise.textEn || promise.text || promise.Promises__c || promise.Promise_text_telugu__c || 'Grace and Peace be multiplied to you today.';
+      const title = promise.verseReferenceEn ? `📖 Daily Promise: ${promise.verseReferenceEn}` : '📖 Today\'s Promise · ఈ రోజు వాగ్దానం';
+
+      // Push to broadcasts collection for this church
+      await db.collection('churches').doc(churchId).collection('broadcasts').add({
+        title: title,
+        content: content,
+        date: dateStr,
+        type: 'announcement',
+        silent: true,
+        createdAt: FieldValue.serverTimestamp()
+      });
+
+      // Send push notification to the specific church topic
       const message = {
         notification: {
-          title: '📖 Daily Promise · ఈ రోజు వాగ్దానం',
+          title: title,
           body: stripHtml(content).slice(0, 100) + '...'
         },
-        data: { type: 'general' },
+        data: { type: 'general', churchId: churchId },
         android: {
           priority: 'high' as const,
           notification: {
@@ -226,20 +124,14 @@ export const automatedDailyPromise = onSchedule({ schedule: '0 5 * * *', timeZon
           }
         },
         apns: {
-          headers: {
-            'apns-priority': '10'
-          },
-          payload: {
-            aps: {
-              sound: 'default',
-              badge: 1
-            }
-          }
+          headers: { 'apns-priority': '10' },
+          payload: { aps: { sound: 'default', badge: 1 } }
         },
-        tokens: tokens
+        topic: `church_${churchId}`
       };
-      await getMsg().sendEachForMulticast(message);
-      console.log(`✅ Automated Daily Promise sent to ${tokens.length} members`);
+      
+      await getMsg().send(message);
+      console.log(`✅ Automated Daily Promise sent to topic church_${churchId}`);
     }
   } catch (error) {
     console.error('Error in automatedDailyPromise scheduler:', error);
@@ -271,30 +163,28 @@ export const triggerAutomatedBirthdays = onRequest({ timeoutSeconds: 300, cors: 
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const currentMonthStr = monthNames[today.getMonth()] as string;
     
-    const churchesSnap = await db.collection('churches')
-      .where('whatsappIntegrationEnabled', '==', true)
-      .where('automatedWhatsappWishesEnabled', '==', true)
-      .get();
+    const activeChurches = await getActiveChurches(db);
+    const activeChurchIdSet = new Set(activeChurches.map((d) => d.id));
     const enabledChurchIds = new Set<string>();
     const churchTemplates = new Map<string, any>();
-    churchesSnap.forEach((doc: any) => {
-      enabledChurchIds.add(doc.id);
+    activeChurches.forEach((doc: any) => {
       const data = doc.data();
-      const monthly = data.monthlyCelebrationTemplates;
-      const fallback = data.automatedWeCelebrationTemplate || {};
-      const tpl = (monthly && monthly[currentMonthStr]) ? monthly[currentMonthStr] : fallback;
-      // Store the actual church name from the document so we can use it in the image
-      tpl.actualChurchName = data.name || data.churchName || '';
-      churchTemplates.set(doc.id, tpl);
+      if (data.whatsappIntegrationEnabled === true && data.automatedWhatsappWishesEnabled === true) {
+        enabledChurchIds.add(doc.id);
+        const monthly = data.monthlyCelebrationTemplates;
+        const fallback = data.automatedWeCelebrationTemplate || {};
+        const tpl = (monthly && monthly[currentMonthStr]) ? monthly[currentMonthStr] : fallback;
+        // Store the actual church name from the document so we can use it in the image
+        tpl.actualChurchName = data.name || data.churchName || '';
+        churchTemplates.set(doc.id, tpl);
+      }
     });
 
-    const legacyMembersSnap = await db.collection('members').get();
-    const churchMembersSnap = await db.collectionGroup('members').get();
-    
     const processedMemberIds = new Set<string>();
     const bdays: any[] = [];
     
     const processDoc = (doc: any, churchId: string) => {
+      if (!activeChurchIdSet.has(churchId)) return;
       if (processedMemberIds.has(doc.id)) return;
       processedMemberIds.add(doc.id);
       const data = doc.data();
@@ -325,11 +215,14 @@ export const triggerAutomatedBirthdays = onRequest({ timeoutSeconds: 300, cors: 
       }
     };
     
-    legacyMembersSnap.forEach((doc: any) => processDoc(doc, DEFAULT_CHURCH_ID));
-    churchMembersSnap.forEach((doc: any) => {
-      const cId = doc.ref.parent.parent?.id || DEFAULT_CHURCH_ID;
-      processDoc(doc, cId);
-    });
+    if (activeChurchIdSet.has(DEFAULT_CHURCH_ID)) {
+      const legacyMembersSnap = await db.collection('members').get();
+      legacyMembersSnap.forEach((doc: any) => processDoc(doc, DEFAULT_CHURCH_ID));
+    }
+    for (const cDoc of activeChurches) {
+      const membersSnap = await cDoc.ref.collection('members').get();
+      membersSnap.forEach((doc: any) => processDoc(doc, cDoc.id));
+    }
 
     if (bdays.length === 0) {
       console.log('📆 No birthdays celebrating today.');
@@ -418,6 +311,7 @@ export const triggerAutomatedBirthdays = onRequest({ timeoutSeconds: 300, cors: 
           let imageUrl = tpl.imageUrl;
           if (!imageUrl) {
             const color = tpl.themeColor || '#3b82f6';
+            const { generateCelebrationImage } = await import('./imageGenerator.js');
             const pngBuffer = await generateCelebrationImage({
               themeColor: color,
               type: 'birthday',
@@ -487,29 +381,27 @@ export const triggerAutomatedAnniversaries = onRequest({ timeoutSeconds: 300, co
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const currentMonthStr = monthNames[today.getMonth()] as string;
     
-    const churchesSnap = await db.collection('churches')
-      .where('whatsappIntegrationEnabled', '==', true)
-      .where('automatedWhatsappWishesEnabled', '==', true)
-      .get();
+    const activeChurches = await getActiveChurches(db);
+    const activeChurchIdSet = new Set(activeChurches.map((d) => d.id));
     const enabledChurchIds = new Set<string>();
     const churchTemplates = new Map<string, any>();
-    churchesSnap.forEach((doc: any) => {
-      enabledChurchIds.add(doc.id);
+    activeChurches.forEach((doc: any) => {
       const data = doc.data();
-      const monthly = data.monthlyCelebrationTemplates;
-      const fallback = data.automatedWeCelebrationTemplate || {};
-      const tpl = (monthly && monthly[currentMonthStr]) ? monthly[currentMonthStr] : fallback;
-      tpl.actualChurchName = data.name || data.churchName || '';
-      churchTemplates.set(doc.id, tpl);
+      if (data.whatsappIntegrationEnabled === true && data.automatedWhatsappWishesEnabled === true) {
+        enabledChurchIds.add(doc.id);
+        const monthly = data.monthlyCelebrationTemplates;
+        const fallback = data.automatedWeCelebrationTemplate || {};
+        const tpl = (monthly && monthly[currentMonthStr]) ? monthly[currentMonthStr] : fallback;
+        tpl.actualChurchName = data.name || data.churchName || '';
+        churchTemplates.set(doc.id, tpl);
+      }
     });
 
-    const legacyMembersSnap = await db.collection('members').get();
-    const churchMembersSnap = await db.collectionGroup('members').get();
-    
     const processedMemberIds = new Set<string>();
     const annivs: any[] = [];
     
     const processDoc = (doc: any, churchId: string) => {
+      if (!activeChurchIdSet.has(churchId)) return;
       if (processedMemberIds.has(doc.id)) return;
       processedMemberIds.add(doc.id);
       const data = doc.data();
@@ -560,11 +452,14 @@ export const triggerAutomatedAnniversaries = onRequest({ timeoutSeconds: 300, co
       }
     };
     
-    legacyMembersSnap.forEach((doc: any) => processDoc(doc, DEFAULT_CHURCH_ID));
-    churchMembersSnap.forEach((doc: any) => {
-      const cId = doc.ref.parent.parent?.id || DEFAULT_CHURCH_ID;
-      processDoc(doc, cId);
-    });
+    if (activeChurchIdSet.has(DEFAULT_CHURCH_ID)) {
+      const legacyMembersSnap = await db.collection('members').get();
+      legacyMembersSnap.forEach((doc: any) => processDoc(doc, DEFAULT_CHURCH_ID));
+    }
+    for (const cDoc of activeChurches) {
+      const membersSnap = await cDoc.ref.collection('members').get();
+      membersSnap.forEach((doc: any) => processDoc(doc, cDoc.id));
+    }
 
     if (annivs.length === 0) {
       console.log('📆 No wedding anniversaries celebrating today.');
@@ -663,7 +558,8 @@ export const triggerAutomatedAnniversaries = onRequest({ timeoutSeconds: 300, co
             let imageUrl = tpl.imageUrl;
             if (!imageUrl) {
               const color = tpl.themeColor || '#3b82f6';
-              const pngBuffer = await generateCelebrationImage({
+              const { generateCelebrationImage } = await import('./imageGenerator.js');
+            const pngBuffer = await generateCelebrationImage({
                 themeColor: color,
                 type: 'anniversary',
                 name: couple,
@@ -733,29 +629,27 @@ export const triggerAutomatedBaptisms = onRequest({ timeoutSeconds: 300, cors: t
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const currentMonthStr = monthNames[today.getMonth()] as string;
     
-    const churchesSnap = await db.collection('churches')
-      .where('whatsappIntegrationEnabled', '==', true)
-      .where('automatedWhatsappWishesEnabled', '==', true)
-      .get();
+    const activeChurches = await getActiveChurches(db);
+    const activeChurchIdSet = new Set(activeChurches.map((d) => d.id));
     const enabledChurchIds = new Set<string>();
     const churchTemplates = new Map<string, any>();
-    churchesSnap.forEach((doc: any) => {
-      enabledChurchIds.add(doc.id);
+    activeChurches.forEach((doc: any) => {
       const data = doc.data();
-      const monthly = data.monthlyCelebrationTemplates;
-      const fallback = data.automatedWeCelebrationTemplate || {};
-      const tpl = (monthly && monthly[currentMonthStr]) ? monthly[currentMonthStr] : fallback;
-      tpl.actualChurchName = data.name || data.churchName || '';
-      churchTemplates.set(doc.id, tpl);
+      if (data.whatsappIntegrationEnabled === true && data.automatedWhatsappWishesEnabled === true) {
+        enabledChurchIds.add(doc.id);
+        const monthly = data.monthlyCelebrationTemplates;
+        const fallback = data.automatedWeCelebrationTemplate || {};
+        const tpl = (monthly && monthly[currentMonthStr]) ? monthly[currentMonthStr] : fallback;
+        tpl.actualChurchName = data.name || data.churchName || '';
+        churchTemplates.set(doc.id, tpl);
+      }
     });
 
-    const legacyMembersSnap = await db.collection('members').get();
-    const churchMembersSnap = await db.collectionGroup('members').get();
-    
     const processedMemberIds = new Set<string>();
     const baptisms: any[] = [];
     
     const processDoc = (doc: any, churchId: string) => {
+      if (!activeChurchIdSet.has(churchId)) return;
       if (processedMemberIds.has(doc.id)) return;
       processedMemberIds.add(doc.id);
       const data = doc.data();
@@ -792,11 +686,14 @@ export const triggerAutomatedBaptisms = onRequest({ timeoutSeconds: 300, cors: t
       }
     };
     
-    legacyMembersSnap.forEach((doc: any) => processDoc(doc, DEFAULT_CHURCH_ID));
-    churchMembersSnap.forEach((doc: any) => {
-      const cId = doc.ref.parent.parent?.id || DEFAULT_CHURCH_ID;
-      processDoc(doc, cId);
-    });
+    if (activeChurchIdSet.has(DEFAULT_CHURCH_ID)) {
+      const legacyMembersSnap = await db.collection('members').get();
+      legacyMembersSnap.forEach((doc: any) => processDoc(doc, DEFAULT_CHURCH_ID));
+    }
+    for (const cDoc of activeChurches) {
+      const membersSnap = await cDoc.ref.collection('members').get();
+      membersSnap.forEach((doc: any) => processDoc(doc, cDoc.id));
+    }
 
     if (baptisms.length === 0) {
       console.log('📆 No baptism anniversaries celebrating today.');
@@ -886,7 +783,8 @@ export const triggerAutomatedBaptisms = onRequest({ timeoutSeconds: 300, cors: t
             let imageUrl = tpl.imageUrl;
             if (!imageUrl) {
               const color = tpl.themeColor || '#3b82f6'; // Default blue
-              const pngBuffer = await generateCelebrationImage({
+              const { generateCelebrationImage } = await import('./imageGenerator.js');
+            const pngBuffer = await generateCelebrationImage({
                 themeColor: color,
                 type: 'baptism',
                 name: member.name,
@@ -967,6 +865,9 @@ export const processBroadcastPushNotifications = functionsCompat
       let query: any = db.collection('users');
       
       const churchId = context.params.churchId;
+      if (churchId && !(await isChurchActive(db, churchId))) {
+        return;
+      }
       if (churchId) {
         query = query.where('primaryChurchId', '==', churchId);
       }
@@ -977,99 +878,182 @@ export const processBroadcastPushNotifications = functionsCompat
         // We will rely on the in-memory .includes() check below instead.
       }
 
+      const isTargetedToAdmin = data.type === 'baptism_request_admin' || data.type === 'prayer_request_admin' || data.targetRole === 'admin';
+      const isTargetedToMember = data.type === 'baptism_request_member' || Boolean(data.targetMemberId) || Boolean(data.targetPhone);
+      const isTargeted = isTargetedToAdmin || isTargetedToMember;
+
+      const phonesMatch = (target: string, userPhone: string) => {
+        if (!target || !userPhone) return false;
+        const rawTarget = String(target).replace(/\D/g, '');
+        const rawUser = String(userPhone).replace(/\D/g, '');
+        if (rawTarget.length < 6 || rawUser.length < 6) return false;
+        const last10Target = rawTarget.slice(-10);
+        const last10User = rawUser.slice(-10);
+        return last10Target === last10User || rawUser.endsWith(last10Target) || rawTarget.endsWith(last10User);
+      };
+
       const snapshotUsers = await query.get();
       const tokenSet = new Set<string>();
-      
+
       snapshotUsers.forEach((doc: any) => {
         const uData = doc.data();
-        
-        // If targetPhone is provided, we do a stricter match since Firestore where clauses on strings can be imprecise
-        if (data.targetPhone && uData.phone) {
-          const rawDigits = data.targetPhone.replace(/\D/g, '');
-          const last10 = rawDigits.slice(-10);
-          if (!uData.phone.includes(last10)) return;
+        if (!uData.fcmToken) return;
+
+        const uRole = String(uData.userType || uData.role || '').toLowerCase();
+        const isAdminUser = uRole.includes('admin') || uRole.includes('pastor') || uRole.includes('super');
+        const userPhone = uData.phone || uData.phoneNumber || uData.mobile || '';
+
+        if (isTargetedToAdmin) {
+          if (!isAdminUser) return;
+          if (data.targetPhone && !phonesMatch(data.targetPhone, userPhone)) return;
+          tokenSet.add(uData.fcmToken);
+          return;
         }
 
-        if (uData.fcmToken) tokenSet.add(uData.fcmToken);
+        if (isTargetedToMember) {
+          let matched = false;
+          if (data.targetMemberId && (uData.memberId === data.targetMemberId || doc.id === data.targetMemberId)) {
+            matched = true;
+          }
+          if (data.targetPhone && phonesMatch(data.targetPhone, userPhone)) {
+            matched = true;
+          }
+          if (matched) {
+            tokenSet.add(uData.fcmToken);
+          }
+          return;
+        }
+
+        tokenSet.add(uData.fcmToken);
       });
 
-      const tokens = Array.from(tokenSet);
-      if (tokens.length === 0) {
-        console.log('🛑 No registered FCM tokens found.');
-        return;
+      // Also gather tokens from churches/{churchId}/members
+      if (churchId) {
+        try {
+          const memSnap = await db.collection('churches').doc(churchId).collection('members').get();
+          memSnap.forEach((doc: any) => {
+            const mData = doc.data();
+            if (!mData.fcmToken) return;
+
+            const mRole = String(mData.userType || mData.role || '').toLowerCase();
+            const isMemAdmin = mRole.includes('admin') || mRole.includes('pastor') || mRole.includes('super');
+            const memPhone = mData.phone || mData.mobile || mData.phoneNumber || '';
+
+            if (isTargetedToAdmin) {
+              if (!isMemAdmin) return;
+              if (data.targetPhone && !phonesMatch(data.targetPhone, memPhone)) return;
+              tokenSet.add(mData.fcmToken);
+              return;
+            }
+
+            if (isTargetedToMember) {
+              let matched = false;
+              if (data.targetMemberId && (doc.id === data.targetMemberId || mData.memberId === data.targetMemberId)) {
+                matched = true;
+              }
+              if (data.targetPhone && phonesMatch(data.targetPhone, memPhone)) {
+                matched = true;
+              }
+              if (matched) {
+                tokenSet.add(mData.fcmToken);
+              }
+              return;
+            }
+
+            tokenSet.add(mData.fcmToken);
+          });
+        } catch (memErr) {
+          console.warn('Could not read church members for broadcast tokens:', memErr);
+        }
       }
 
       const plainBody = stripHtml(body);
-      const message = {
-        notification: {
-          title,
-          body: plainBody.length > 200 ? plainBody.substring(0, 197) + '...' : plainBody
-        },
-        data: {
-          type,
-          id: context.params.messageId
-        },
-        android: {
-          priority: 'high' as const,
-          notification: {
-            sound: 'default',
-            priority: 'max' as const,
-            channelId: 'church_alerts'
-          }
-        },
-        apns: {
-          headers: {
-            'apns-priority': '10'
-          },
-          payload: {
-            aps: {
-              sound: 'default',
-              badge: 1
-            }
-          }
-        },
-        tokens: tokens
+      const targetQuizId = data.quizId || data.relatedId || (data.type === 'quiz' ? data.id : undefined);
+      const notificationData: Record<string, string> = {
+        type,
+        id: String(targetQuizId || context.params.messageId),
+        ...(targetQuizId ? { quizId: String(targetQuizId) } : {}),
+        ...(data.screen ? { screen: String(data.screen) } : {}),
+        ...(churchId ? { churchId: String(churchId) } : {}),
+        click_action: 'FLUTTER_NOTIFICATION_CLICK',
       };
 
-      const response = await getMsg().sendEachForMulticast(message);
-      console.log(`✅ Broadcast push delivered: ${response.successCount} success, ${response.failureCount} failed.`);
+      // 1. Broadcast to church topic church_{churchId} if churchId is present and not phone-targeted
+      let topicDelivered = false;
+      if (churchId && !isTargeted) {
+        try {
+          await getMsg().send({
+            notification: {
+              title,
+              body: plainBody.length > 200 ? plainBody.substring(0, 197) + '...' : plainBody,
+            },
+            data: notificationData,
+            topic: `church_${churchId}`,
+            android: {
+              priority: 'high' as const,
+              notification: {
+                sound: 'default',
+                priority: 'max' as const,
+                channelId: 'church_alerts',
+              },
+            },
+            apns: {
+              headers: {
+                'apns-priority': '10',
+              },
+              payload: {
+                aps: {
+                  sound: 'default',
+                  badge: 1,
+                },
+              },
+            },
+          });
+          topicDelivered = true;
+          console.log(`✅ Broadcast push delivered to topic church_${churchId}`);
+        } catch (topicErr) {
+          console.warn(`⚠️ Topic broadcast push warning:`, topicErr);
+        }
+      }
+
+      // 2. Multicast to individual registered devices ONLY IF phone-targeted OR topic send was not used
+      const tokens = Array.from(tokenSet);
+      if (tokens.length > 0 && (!topicDelivered || isTargeted)) {
+        const message = {
+          notification: {
+            title,
+            body: plainBody.length > 200 ? plainBody.substring(0, 197) + '...' : plainBody
+          },
+          data: notificationData,
+          android: {
+            priority: 'high' as const,
+            notification: {
+              sound: 'default',
+              priority: 'max' as const,
+              channelId: 'church_alerts'
+            }
+          },
+          apns: {
+            headers: {
+              'apns-priority': '10'
+            },
+            payload: {
+              aps: {
+                sound: 'default',
+                badge: 1
+              }
+            }
+          },
+          tokens: tokens
+        };
+
+        const response = await getMsg().sendEachForMulticast(message);
+        console.log(`✅ Broadcast push delivered: ${response.successCount} success, ${response.failureCount} failed.`);
+      }
     } catch (error) {
       console.error('Error sending broadcast push:', error);
     }
   });
-
-/**
- * 📤 UPLOAD EVENT IMAGE
- */
-export const uploadEventImage = onCall({ invoker: 'public' }, async (request) => {
-  try {
-    const base64Data = request.data?.image;
-    const fileName = request.data?.fileName || `img_${Date.now()}.jpg`;
-
-    if (!base64Data) {
-      throw new HttpsError('invalid-argument', 'Image data is required');
-    }
-
-    const bucket = getStorage().bucket('church-mobile-app-b7e27-event-banners');
-    const file = bucket.file(`events/${fileName}`);
-
-    await file.save(Buffer.from(base64Data, 'base64'), {
-      metadata: {
-        contentType: 'image/jpeg',
-      }
-    });
-
-    // Make the file publicly accessible
-    await file.makePublic();
-
-    const publicUrl = `https://storage.googleapis.com/${bucket.name}/${file.name}`;
-
-    return { success: true, url: publicUrl };
-  } catch (error: any) {
-    console.error('uploadEventImage Error:', error);
-    throw new HttpsError('internal', error.message);
-  }
-});
 
 /**
  * Helper to fetch a URL using global fetch (Node 18+)
@@ -1086,10 +1070,14 @@ async function fetchPage(url: string): Promise<string> {
 
 /**
  * ⏰ YOUTUBE LIVE CHECK SCHEDULER
- * Runs every 5 minutes to check if YouTube channel is live
+ * Runs every 15 minutes to check if YouTube channel is live
  */
-export const checkYouTubeLive = onSchedule('*/5 * * * *', async (event) => {
+export const checkYouTubeLive = onSchedule({ schedule: '*/15 * * * *', maxInstances: 3 }, async (event) => {
   try {
+    const db = getDb();
+    if (!(await isChurchActive(db, DEFAULT_CHURCH_ID))) {
+      return;
+    }
     console.log('⏰ Checking YouTube Live status...');
     const url = 'https://www.youtube.com/@Brothersinchristfellowship/live';
     const html = await fetchPage(url).catch(() => '');
@@ -1106,19 +1094,28 @@ export const checkYouTubeLive = onSchedule('*/5 * * * *', async (event) => {
     
     const liveUrl = videoId ? `https://www.youtube.com/watch?v=${videoId}` : url;
     
-    const db = getDb();
     const liveRef = db.collection('churches').doc(DEFAULT_CHURCH_ID).collection('settings').doc('youtube_live');
     const liveSnap = await liveRef.get();
     
     const prevState = liveSnap.exists ? liveSnap.data() : { isLive: false };
     
-    // Save new state
+    // Save new state only when status/stream metadata actually changed
+    const nextVideoId = videoId || '';
+    const stateChanged =
+      !liveSnap.exists ||
+      Boolean(prevState?.isLive) !== isLive ||
+      String(prevState?.videoId || '') !== nextVideoId ||
+      String(prevState?.url || '') !== liveUrl;
+    if (stateChanged) {
     await liveRef.set({
       isLive,
       url: liveUrl,
-      videoId: videoId || '',
-      lastChecked: FieldValue.serverTimestamp()
-    }, { merge: true });
+      videoId: nextVideoId,
+        lastChecked: FieldValue.serverTimestamp()
+      }, { merge: true });
+
+    }
+
     
     // State transition: was offline, now live!
     if (isLive && !prevState?.isLive) {
@@ -1187,408 +1184,18 @@ export const checkYouTubeLive = onSchedule('*/5 * * * *', async (event) => {
   }
 });
 
-/**
- * 📢 TRIGGER TEST YOUTUBE LIVE NOTIFICATION
- */
-export const triggerTestYouTubeLive = onCall({ invoker: 'public' }, async (request) => {
-  try {
-    const liveUrl = request.data?.url || 'https://www.youtube.com/@Brothersinchristfellowship/live';
-    const db = getDb();
-    
-    // Save to Firestore first
-    const dateStr = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-    const docRef = await db.collection('churches').doc(DEFAULT_CHURCH_ID).collection('broadcasts').add({
-      title: '🎥 YouTube Live Stream Started!',
-      content: 'Brothers in Christ Fellowship is now LIVE on YouTube. Click to join the stream and worship with us! 🎥🙏',
-      date: dateStr,
-      type: 'youtube_live',
-      url: liveUrl,
-      silent: true,
-      createdAt: FieldValue.serverTimestamp()
-    });
-    
-    const snapshotUsers = await db.collection('users').get();
-    const tokenSet = new Set<string>();
-    snapshotUsers.forEach((doc: any) => {
-      const uData = doc.data();
-      if (uData.fcmToken) tokenSet.add(uData.fcmToken);
-    });
-    
-    const tokens = Array.from(tokenSet);
-    if (tokens.length === 0) {
-      return { success: false, message: 'No registered user tokens found' };
-    }
-    
-    const message = {
-      notification: {
-        title: '🚨 We are Live on YouTube!',
-        body: 'Join the Brothers in Christ Fellowship live stream now! 🎥🙏'
-      },
-      data: {
-        type: 'youtube_live',
-        url: liveUrl,
-        id: docRef.id
-      },
-      android: {
-        priority: 'high' as const,
-        notification: {
-          sound: 'default',
-          priority: 'max' as const,
-          channelId: 'church_alerts'
-        }
-      },
-      apns: {
-        headers: {
-          'apns-priority': '10'
-        },
-        payload: {
-          aps: {
-            sound: 'default',
-            badge: 1
-          }
-            }
-          },
-      tokens: tokens
-    };
-    
-    const response = await getMsg().sendEachForMulticast(message);
-    return { success: true, sent: response.successCount, failed: response.failureCount, broadcastId: docRef.id };
-  } catch (error: any) {
-    console.error('triggerTestYouTubeLive Error:', error);
-    throw new HttpsError('internal', error.message);
-  }
-});
-
-
-
-export const testBdaysV10 = functionsCompat.https.onRequest(async (req, res) => {
-  try {
-    const db = getDb();
-    const settingsDoc = await db.collection('churches').doc(DEFAULT_CHURCH_ID).collection('settings').doc('notifications').get();
-    const settings = settingsDoc.data();
-    if (settings && settings.birthdayNotif && settings.birthdayNotif.enabled === false) {
-      console.log('Birthday greetings disabled.');
-      return;
-    }
-
-    const today = new Date();
-    const m = today.getMonth() + 1;
-    const d = today.getDate();
-    
-    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    const currentMonthStr = monthNames[today.getMonth()] as string;
-    
-    const churchesSnap = await db.collection('churches').where('whatsappIntegrationEnabled', '==', true).where('automatedWhatsappWishesEnabled', '==', true).get();
-    const enabledChurchIds = new Set<string>();
-    const churchTemplates = new Map<string, any>();
-    churchesSnap.forEach((doc: any) => {
-      enabledChurchIds.add(doc.id);
-      const data = doc.data();
-      const monthly = data.monthlyCelebrationTemplates;
-      const fallback = data.automatedWeCelebrationTemplate || {};
-      const tpl = (monthly && monthly[currentMonthStr]) ? monthly[currentMonthStr] : fallback;
-      tpl.actualChurchName = data.name || data.churchName || '';
-      churchTemplates.set(doc.id, tpl);
-    });
-
-    const legacyMembersSnap = await db.collection('members').get();
-    const legacyMembers: any[] = [];
-    legacyMembersSnap.forEach((doc: any) => {
-      const data = doc.data();
-      if (data.dob && data.status === 'Active') legacyMembers.push({ id: doc.id, ...data });
-    });
-
-    const multiTenantMembersSnap = await db.collectionGroup('members').get();
-    const multiTenantMembers: any[] = [];
-    multiTenantMembersSnap.forEach((doc: any) => {
-      const data = doc.data();
-      if (data.dob && data.status === 'Active') multiTenantMembers.push({ id: doc.id, churchId: doc.ref.parent.parent?.id, ...data });
-    });
-
-    const allMembers = [...legacyMembers, ...multiTenantMembers];
-    const uniqueMembers = new Map();
-    allMembers.forEach(m => {
-      if (m.phone && !uniqueMembers.has(m.phone)) uniqueMembers.set(m.phone, m);
-    });
-    const dedupedMembers = Array.from(uniqueMembers.values());
-
-    let count = 0;
-    for (const member of dedupedMembers) {
-      if (!member.dob) continue;
-      const [year, monthStr, dayStr] = member.dob.split('-');
-      if (!monthStr || !dayStr) continue;
-      if (parseInt(monthStr) === m && parseInt(dayStr) === d) {
-        count++;
-        const targetChurchId = member.churchId || DEFAULT_CHURCH_ID;
-        const bdayRef = db.collection('churches').doc(targetChurchId).collection('broadcasts').doc();
-        await bdayRef.set({
-          title: `🎂 Happy Birthday ${member.name}!`,
-          content: `Wishing you a very Happy Birthday! May God bless you abundantly and fulfill all your prayers today. 🙏🎈`,
-          date: today.toISOString(),
-          type: 'birthday',
-          category: 'Birthday',
-          author: 'Church Admin',
-          likes: [],
-          comments: 0,
-          targetPhone: member.phone 
-        });
-
-        const tokenSnap = await db.collection('users').where('phone', '==', member.phone).get();
-        if (!tokenSnap.empty) {
-          const userDoc = tokenSnap.docs[0];
-          const userData = userDoc?.data();
-          if (userData?.fcmToken) {
-            await getMsg().send({
-              token: userData.fcmToken,
-              notification: { title: `🎂 Happy Birthday ${member.name}!`, body: 'May God bless you abundantly today! Tap to view.' },
-              data: { type: 'birthday', id: bdayRef.id }
-            });
-          }
-        }
-      }
-    }
-    console.log(`Done bdays. Count: ${count}`);
-  } catch (error: any) {
-    res.status(500).send(error.message);
-  }
-});
-
-export const testAnnivsV1 = functionsCompat.https.onRequest(async (req, res) => {
-  try {
-    const db = getDb();
-    const settingsDoc = await db.collection('churches').doc(DEFAULT_CHURCH_ID).collection('settings').doc('notifications').get();
-    const settings = settingsDoc.data();
-    if (settings && settings.anniversaryNotif && settings.anniversaryNotif.enabled === false) {
-      console.log('Annivs disabled.');
-      return;
-    }
-
-    const today = new Date();
-    const m = today.getMonth() + 1;
-    const d = today.getDate();
-    
-    const legacyMembersSnap = await db.collection('members').get();
-    const legacyMembers: any[] = [];
-    legacyMembersSnap.forEach((doc: any) => {
-      const data = doc.data();
-      if (data.weddingAnniversary && data.status === 'Active') legacyMembers.push({ id: doc.id, ...data });
-    });
-
-    const multiTenantMembersSnap = await db.collectionGroup('members').get();
-    const multiTenantMembers: any[] = [];
-    multiTenantMembersSnap.forEach((doc: any) => {
-      const data = doc.data();
-      if (data.weddingAnniversary && data.status === 'Active') multiTenantMembers.push({ id: doc.id, churchId: doc.ref.parent.parent?.id, ...data });
-    });
-
-    const allMembers = [...legacyMembers, ...multiTenantMembers];
-    const uniqueMembers = new Map();
-    allMembers.forEach(mem => {
-      if (mem.phone && !uniqueMembers.has(mem.phone)) uniqueMembers.set(mem.phone, mem);
-    });
-    const dedupedMembers = Array.from(uniqueMembers.values());
-
-    let count = 0;
-    for (const ann of dedupedMembers) {
-      if (!ann.weddingAnniversary) continue;
-      const [year, monthStr, dayStr] = ann.weddingAnniversary.split('-');
-      if (!monthStr || !dayStr) continue;
-      if (parseInt(monthStr) === m && parseInt(dayStr) === d) {
-        count++;
-        const targetChurchId = ann.churchId || DEFAULT_CHURCH_ID;
-        const annRef = db.collection('churches').doc(targetChurchId).collection('broadcasts').doc();
-        await annRef.set({
-          title: `💐 Happy Wedding Anniversary ${ann.name}!`,
-          content: `Wishing you a wonderful wedding anniversary! May God bless your home with love, joy, and peace. 💒💖`,
-          date: today.toISOString(),
-          type: 'anniversary',
-          category: 'Anniversary',
-          author: 'Church Admin',
-          likes: [],
-          comments: 0,
-          targetPhone: ann.phone 
-        });
-
-        const tokenSnap = await db.collection('users').where('phone', '==', ann.phone).get();
-        if (!tokenSnap.empty) {
-          const userDoc = tokenSnap.docs[0];
-          const userData = userDoc?.data();
-          if (userData?.fcmToken) {
-            await getMsg().send({
-              token: userData.fcmToken,
-              notification: { title: `💐 Happy Anniversary ${ann.name}!`, body: 'May God bless your home with love! Tap to view.' },
-              data: { type: 'anniversary', id: annRef.id }
-            });
-          }
-        }
-      }
-    }
-    console.log(`Done annivs. Count: ${count}`);
-  } catch (error: any) {
-    res.status(500).send(error.message);
-  }
-});
-
-export const testBaptismsV1 = functionsCompat.https.onRequest(async (req, res) => {
-  try {
-    const db = getDb();
-    const today = new Date();
-    const m = today.getMonth() + 1;
-    const d = today.getDate();
-    
-    const legacyMembersSnap = await db.collection('members').get();
-    const legacyMembers: any[] = [];
-    legacyMembersSnap.forEach((doc: any) => {
-      const data = doc.data();
-      if (data.baptismDate && data.status === 'Active') legacyMembers.push({ id: doc.id, ...data });
-    });
-
-    const multiTenantMembersSnap = await db.collectionGroup('members').get();
-    const multiTenantMembers: any[] = [];
-    multiTenantMembersSnap.forEach((doc: any) => {
-      const data = doc.data();
-      if (data.baptismDate && data.status === 'Active') multiTenantMembers.push({ id: doc.id, churchId: doc.ref.parent.parent?.id, ...data });
-    });
-
-    const allMembers = [...legacyMembers, ...multiTenantMembers];
-    const uniqueMembers = new Map();
-    allMembers.forEach(mem => {
-      if (mem.phone && !uniqueMembers.has(mem.phone)) uniqueMembers.set(mem.phone, mem);
-    });
-    const dedupedMembers = Array.from(uniqueMembers.values());
-
-    let count = 0;
-    for (const member of dedupedMembers) {
-      if (!member.baptismDate) continue;
-      const [year, monthStr, dayStr] = member.baptismDate.split('-');
-      if (!monthStr || !dayStr) continue;
-      if (parseInt(monthStr) === m && parseInt(dayStr) === d) {
-        count++;
-        const targetChurchId = member.churchId || DEFAULT_CHURCH_ID;
-        const bdayRef = db.collection('churches').doc(targetChurchId).collection('broadcasts').doc();
-        await bdayRef.set({
-          title: `🕊️ Happy Baptism Anniversary ${member.name}!`,
-          content: `Happy Baptism Anniversary! May you continue to grow in faith and walk in His light. 🙏🕊️`,
-          date: today.toISOString(),
-          type: 'celebration',
-          category: 'Baptism',
-          author: 'Church Admin',
-          likes: [],
-          comments: 0,
-          targetPhone: member.phone 
-        });
-
-        const tokenSnap = await db.collection('users').where('phone', '==', member.phone).get();
-        if (!tokenSnap.empty) {
-          const userDoc = tokenSnap.docs[0];
-          const userData = userDoc?.data();
-          if (userData?.fcmToken) {
-            await getMsg().send({
-              token: userData.fcmToken,
-              notification: { title: `🕊️ Happy Baptism Anniversary ${member.name}!`, body: 'May you continue to grow in faith! Tap to view.' },
-              data: { type: 'baptism', id: bdayRef.id }
-            });
-          }
-        }
-      }
-    }
-    console.log(`Done baptisms. Count: ${count}`);
-  } catch (error: any) {
-    res.status(500).send(error.message);
-  }
-});
-
 export * from './payments.js';
 export * from './checkPaymentStatus.js';
 
-/**
- * 🎥 CREATE GOOGLE MEET (REST API)
- * Creates an "OPEN" Google Meet link using a Service Account
- */
-export const createGoogleMeet = onCall({ invoker: 'public' }, async (request) => {
-  try {
-    const { churchId, topic, bibleBook, teacher, startTime, endTime, description } = request.data;
-    if (!churchId) throw new HttpsError('invalid-argument', 'churchId is required');
-
-    // 1. Authenticate with Google API using Service Account
-    // NOTE: This assumes you have placed your Google Service Account key at:
-    // functions/src/config/google-credentials.json 
-    // AND that the service account is configured in Google Workspace to allow OPEN spaces.
-    
-    const { GoogleAuth } = await import('google-auth-library');
-    
-    // We catch initialization errors in case the user hasn't set up the JSON file yet.
-    let auth;
-    try {
-      auth = new GoogleAuth({
-        keyFilename: './src/config/google-credentials.json',
-        scopes: ['https://www.googleapis.com/auth/meetings.space.created'],
-      });
-    } catch (e) {
-      throw new Error('Google credentials not found on backend. Please configure google-credentials.json in functions/src/config/');
-    }
-
-    const client = await auth.getClient();
-
-    // 2. Call the Google Meet REST API to create an OPEN space
-    const meetResponse = await client.request({
-      url: 'https://meet.googleapis.com/v2/spaces',
-      method: 'POST',
-      data: {
-        config: {
-          accessType: 'OPEN', // Allows anyone to join without knocking
-        }
-      }
-    });
-
-    const meetingUri = (meetResponse.data as any).meetingUri;
-    if (!meetingUri) throw new Error('Failed to generate Google Meet link');
-
-    // 3. Save to Firestore
-    const db = getDb();
-    const payload = {
-      title: topic || 'Online Meeting',
-      bibleBook: bibleBook || '',
-      teacher: teacher || '',
-      description: description || '',
-      provider: 'google_meet',
-      meetingLink: meetingUri,
-      startTime: startTime ? new Date(startTime) : new Date(),
-      endTime: endTime ? new Date(endTime) : new Date(new Date().getTime() + 60 * 60 * 1000),
-      status: 'upcoming',
-      createdAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
-    };
-
-    const docRef = await db.collection('churches').doc(churchId).collection('online_meetings').add(payload);
-
-    // 4. Send Push Notification to Church Members
-    const titleText = `Live Meeting Scheduled: ${payload.title}`;
-    const bodyText = `${teacher ? teacher + ' will be teaching' : 'Join us'} on ${payload.startTime.toLocaleDateString()}. Tap to view details.`;
-    
-    const usersSnap = await db.collection('users').get();
-    const tokens = new Set<string>();
-    usersSnap.forEach((doc: any) => {
-      const data = doc.data();
-      if (data.fcmToken) tokens.add(data.fcmToken);
-    });
-
-    if (tokens.size > 0) {
-      const message = {
-        notification: { title: titleText, body: bodyText },
-        data: { type: 'meeting', meetingId: docRef.id, link: meetingUri },
-        tokens: Array.from(tokens),
-        android: { priority: 'high' as const },
-      };
-      await getMsg().sendEachForMulticast(message);
-    }
-
-    return { success: true, meetingUri, meetingId: docRef.id };
-
-  } catch (error: any) {
-    console.error('createGoogleMeet Error:', error);
-    throw new HttpsError('internal', error.message || 'Unknown error creating Google Meet');
-  }
-});
-
 export * from './notifications.js';
+export { createRazorpayOrderV4, razorpayWebhookV1, createRazorpayDonationOrderV6, verifyRazorpayDonationV6, verifyRazorpaySubscriptionV3 } from './razorpay.js';
+
+export * from './subscriptionCron.js';
+
+export * from './verseBackgrounds.js';
+
+export * from './vouchers.js';
+export * from './rosterNotifications.js';
+export * from './chatNotifications.js';
+export * from './memberLocations.js';
+
