@@ -4,6 +4,7 @@ import { onRequest } from 'firebase-functions/v2/https';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getMessaging } from 'firebase-admin/messaging';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { getActiveChurches, isChurchActive } from './utils/subscriptionGuard.js';
 /**
  * 🔔 SEND MEETING NOTIFICATION
  * Triggered when a new online meeting is scheduled in Firestore.
@@ -16,6 +17,8 @@ export const pushMeetingLive = onDocumentCreated('churches/{churchId}/online_mee
     const meetingId = event.params.meetingId;
     const churchId = event.params.churchId;
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId)))
+        return;
     const meetingRef = snap.ref;
     // 1. ATOMIC DEDUPLICATION: Run transaction to ensure notification is sent EXACTLY ONCE
     let shouldSend = false;
@@ -94,6 +97,8 @@ export const onPrayerRequestCreatedAdmin = onDocumentCreated('churches/{churchId
     const churchId = event.params.churchId;
     const prayerId = event.params.prayerId;
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId)))
+        return;
     const messaging = getMessaging();
     // 1. Identify the specific submitting member's name
     let memberName = (prayer.name || prayer.memberName || prayer.authorName || '').trim();
@@ -339,6 +344,8 @@ export const pushPrayerRequestApproved = onDocumentUpdated('churches/{churchId}/
     const churchId = event.params.churchId;
     const prayerId = event.params.prayerId;
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId)))
+        return;
     const messaging = getMessaging();
     if (!before.isAnswered && after.isAnswered && after.isPublic) {
         await deliverPublicPrayerWallNotification(db, messaging, churchId, prayerId, after);
@@ -393,8 +400,8 @@ export const monitorMeetingLive = onSchedule({ schedule: '*/5 * * * *', maxInsta
     const now = new Date();
     const fiveMinsAgo = new Date(now.getTime() - 5 * 60 * 1000);
     try {
-        const churchesSnapshot = await db.collection('churches').get();
-        for (const churchDoc of churchesSnapshot.docs) {
+        const activeChurches = await getActiveChurches(db);
+        for (const churchDoc of activeChurches) {
             const churchId = churchDoc.id;
             // Query meetings that are scheduled or live
             const meetingsSnapshot = await churchDoc.ref.collection('online_meetings')
@@ -754,6 +761,8 @@ export const pushBibleQuizCreated = onDocumentCreated('churches/{churchId}/bible
         return;
     const churchId = event.params.churchId;
     const quizId = event.params.quizId;
+    if (!(await isChurchActive(getFirestore(), churchId)))
+        return;
     await sendBibleQuizPublishNotification(churchId, quizId, quiz);
     try {
         await snap.ref.update({ notificationSent: true });
@@ -770,6 +779,8 @@ export const pushBibleQuizUpdated = onDocumentUpdated('churches/{churchId}/bible
     if (before?.status !== 'published' && after?.status === 'published' && !after?.notificationSent) {
         const churchId = event.params.churchId;
         const quizId = event.params.quizId;
+        if (!(await isChurchActive(getFirestore(), churchId)))
+            return;
         await sendBibleQuizPublishNotification(churchId, quizId, after);
         try {
             await snap.after.ref.update({ notificationSent: true });
@@ -864,23 +875,30 @@ export async function sendDailyQuizNotificationInternal(force = false) {
         churchId: 'global',
         click_action: 'FLUTTER_NOTIFICATION_CLICK',
     };
-    // 3. Collect registered FCM tokens from users and members
+    // 3. Collect registered FCM tokens from active churches' users and members
+    const activeChurches = await getActiveChurches(db);
+    const activeChurchIdSet = new Set(activeChurches.map((d) => d.id));
     const tokenSet = new Set();
     try {
         const usersSnap = await db.collection('users').get();
         usersSnap.forEach((doc) => {
             const data = doc.data();
+            const userChurchId = String(data?.primaryChurchId || '').trim();
+            if (userChurchId && !activeChurchIdSet.has(userChurchId))
+                return;
             if (data?.fcmToken && typeof data.fcmToken === 'string' && data.fcmToken.trim().length > 10) {
                 tokenSet.add(data.fcmToken.trim());
             }
         });
-        const membersSnap = await db.collectionGroup('members').get();
-        membersSnap.forEach((doc) => {
-            const data = doc.data();
-            if (data?.fcmToken && typeof data.fcmToken === 'string' && data.fcmToken.trim().length > 10) {
-                tokenSet.add(data.fcmToken.trim());
-            }
-        });
+        for (const cDoc of activeChurches) {
+            const membersSnap = await cDoc.ref.collection('members').get();
+            membersSnap.forEach((doc) => {
+                const data = doc.data();
+                if (data?.fcmToken && typeof data.fcmToken === 'string' && data.fcmToken.trim().length > 10) {
+                    tokenSet.add(data.fcmToken.trim());
+                }
+            });
+        }
     }
     catch (tokenErr) {
         console.warn('[DailyQuiz] Error collecting user tokens:', tokenErr);
@@ -927,8 +945,7 @@ export async function sendDailyQuizNotificationInternal(force = false) {
     // Users subscribed to church_{churchId} topics would receive BOTH the direct multicast push
     // AND the topic push, resulting in 2× (or more) notifications. Delivery is solely via multicast.
     try {
-        const churchesSnap = await db.collection('churches').get();
-        for (const cDoc of churchesSnap.docs) {
+        for (const cDoc of activeChurches) {
             const churchId = cDoc.id;
             if (churchId === 'global')
                 continue;
@@ -1139,11 +1156,11 @@ export async function sendDailyVersePushInternal(slotOverride, targetChurchId = 
         }
         catch (_) { }
     }
-    // Fallback to churches collection verse sub-store
+    const activeChurches = await getActiveChurches(db);
+    // Fallback to active churches collection verse sub-store
     if (!verseDocData) {
         try {
-            const churchesSnap = await db.collection('churches').get();
-            for (const cDoc of churchesSnap.docs) {
+            for (const cDoc of activeChurches) {
                 const vs = await cDoc.ref.collection('daily_verses').where('index', '==', targetIndex).limit(1).get();
                 if (!vs.empty) {
                     verseDocData = vs.docs[0]?.data();
@@ -1168,11 +1185,12 @@ export async function sendDailyVersePushInternal(slotOverride, targetChurchId = 
     const unifiedBody = cleanVerseEn && refEnText
         ? `"${cleanVerseEn}"\n${refEnText}`
         : (cleanVerseEn || cleanVerseTe);
-    // Collect all church tokens (multi-church support)
+    // Collect active church tokens & IDs (multi-church support)
     const tokenSet = new Set();
+    const churchIds = [];
     try {
-        const churchesSnap = await db.collection('churches').get();
-        for (const cDoc of churchesSnap.docs) {
+        for (const cDoc of activeChurches) {
+            churchIds.push(cDoc.id);
             const membersSnap = await cDoc.ref.collection('members').get();
             membersSnap.forEach((d) => {
                 const data = d.data();
@@ -1187,13 +1205,6 @@ export async function sendDailyVersePushInternal(slotOverride, targetChurchId = 
     }
     catch (_) { }
     const tokens = Array.from(tokenSet);
-    // Collect active church IDs for topic broadcasts
-    const churchIds = [];
-    try {
-        const snap = await db.collection('churches').get();
-        snap.forEach(d => churchIds.push(d.id));
-    }
-    catch (_) { }
     const verseData = {
         type: 'daily_verse', verseId: String(verseId), period: slot,
         churchId: targetChurchId, title: unifiedTitle, body: unifiedBody,
@@ -1394,6 +1405,8 @@ export const pushCareCellAnnouncement = onDocumentCreated({ document: 'churches/
     const announcementId = event.params.announcementId;
     const churchId = event.params.churchId;
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId)))
+        return;
     const announcementRef = snap.ref;
     const data = snap.data();
     let shouldSend = false;
@@ -1504,6 +1517,8 @@ export const pushCareCellMeeting = onDocumentCreated({ document: 'churches/{chur
     const meetingId = event.params.meetingId;
     const churchId = event.params.churchId;
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId)))
+        return;
     const meetingRef = snap.ref;
     const data = snap.data();
     let shouldSend = false;
@@ -1587,6 +1602,8 @@ export const pushCareCellPrayerRequest = onDocumentCreated({ document: 'churches
     const requestId = event.params.requestId;
     const churchId = event.params.churchId;
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId)))
+        return;
     const requestRef = snap.ref;
     const data = snap.data();
     let shouldSend = false;
@@ -1704,6 +1721,8 @@ export const pushCareCellVisit = onDocumentCreated({ document: 'churches/{church
     const visitId = event.params.visitId;
     const churchId = event.params.churchId;
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId)))
+        return;
     const visitRef = snap.ref;
     const data = snap.data();
     let shouldSend = false;
@@ -2112,6 +2131,8 @@ export const onCareCellVisitUpdated = onDocumentUpdated({ document: 'churches/{c
     const beforeResponses = beforeData.responses || {};
     const afterResponses = afterData.responses || {};
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId)))
+        return;
     const messaging = getMessaging();
     const cellId = String(afterData.cellId || '').trim();
     const cellName = String(afterData.cellName || 'Care Cell').trim();
@@ -2310,8 +2331,8 @@ export const sendCareCellVisitReminders = onSchedule({ schedule: '0 */2 * * *', 
     const nowIstMinutes = nowIst.getUTCHours() * 60 + nowIst.getUTCMinutes();
     const tomorrowIst = new Date(nowIst.getTime() + 24 * 60 * 60 * 1000);
     const tomorrowStr = tomorrowIst.toISOString().slice(0, 10);
-    const churchesSnap = await db.collection('churches').get();
-    for (const churchDoc of churchesSnap.docs) {
+    const activeChurches = await getActiveChurches(db);
+    for (const churchDoc of activeChurches) {
         const churchId = churchDoc.id;
         try {
             const visitsSnap = await db
@@ -2670,6 +2691,8 @@ export const onTestimonyCreatedAdmin = onDocumentCreated({ document: 'churches/{
     const snap = event.data;
     if (!snap)
         return;
+    if (!(await isChurchActive(getFirestore(), event.params.churchId)))
+        return;
     await handleTestimonyAdminCreatedPush(snap.data(), event.params.churchId, event.params.testimonyId, snap.ref);
 });
 export const onTestimonyUpdatedWorkflow = onDocumentUpdated({ document: 'churches/{churchId}/testimonies/{testimonyId}', region: 'asia-south1' }, async (event) => {
@@ -2677,6 +2700,8 @@ export const onTestimonyUpdatedWorkflow = onDocumentUpdated({ document: 'churche
     const after = event.data?.after.data();
     const snapRef = event.data?.after.ref;
     if (!after)
+        return;
+    if (!(await isChurchActive(getFirestore(), event.params.churchId)))
         return;
     await handleTestimonyWorkflowUpdatedPush(before, after, event.params.churchId, event.params.testimonyId, snapRef);
 });
@@ -3052,6 +3077,8 @@ export const onVolunteerApplicationCreated = onDocumentCreated({ document: 'chur
     const snap = event.data;
     if (!snap)
         return;
+    if (!(await isChurchActive(getFirestore(), event.params.churchId)))
+        return;
     await handleVolunteerApplicationAdminCreatedPush(snap.data(), event.params.churchId, event.params.applicationId, snap.ref);
 });
 export const onVolunteerApplicationUpdated = onDocumentUpdated({ document: 'churches/{churchId}/volunteer_applications/{applicationId}', region: 'asia-south1' }, async (event) => {
@@ -3060,12 +3087,16 @@ export const onVolunteerApplicationUpdated = onDocumentUpdated({ document: 'chur
     const snapRef = event.data?.after.ref;
     if (!after)
         return;
+    if (!(await isChurchActive(getFirestore(), event.params.churchId)))
+        return;
     await handleVolunteerApplicationWorkflowUpdatedPush(before, after, event.params.churchId, event.params.applicationId, snapRef);
 });
 export const onEventUpdatedForVolunteers = onDocumentUpdated({ document: 'churches/{churchId}/events/{eventId}', region: 'asia-south1' }, async (event) => {
     const before = event.data?.before.data();
     const after = event.data?.after.data();
     if (!after)
+        return;
+    if (!(await isChurchActive(getFirestore(), event.params.churchId)))
         return;
     await handleEventChangesForVolunteersPush(before, after, event.params.churchId, event.params.eventId);
 });
@@ -3074,8 +3105,8 @@ export const scheduledVolunteerReminders = onSchedule({ schedule: '0 * * * *', t
     const messaging = getMessaging();
     const now = new Date();
     try {
-        const churchesSnap = await db.collection('churches').get();
-        for (const cDoc of churchesSnap.docs) {
+        const activeChurches = await getActiveChurches(db);
+        for (const cDoc of activeChurches) {
             const churchId = cDoc.id;
             const eventsSnap = await db.collection('churches').doc(churchId).collection('events').where('volunteerEnabled', '==', true).get();
             if (eventsSnap.empty)

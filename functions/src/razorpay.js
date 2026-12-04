@@ -1,12 +1,13 @@
 import * as functions from 'firebase-functions/v1';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import Razorpay from 'razorpay';
 import * as crypto from 'crypto';
+import { clearChurchSubscriptionCache } from './utils/subscriptionGuard.js';
 /**
- * Helper to get the Razorpay instance
+ * Helper to get the Razorpay instance (lazy-loaded to reduce cold-start overhead)
  */
-const getRazorpayInstance = () => {
+const getRazorpayInstance = async () => {
+    const { default: Razorpay } = await import('razorpay');
     const key_id = process.env.RAZORPAY_KEY_ID || 'rzp_live_TRsx05AgR0CwMk';
     const key_secret = process.env.RAZORPAY_KEY_SECRET || 'Vz8oYPOYf0yOJ2st13r0abn0';
     if (!key_id || !key_secret) {
@@ -26,7 +27,7 @@ export const createRazorpayOrderV4 = functions.https.onCall(async (data, context
         if (!amount || amount <= 0) {
             throw new functions.https.HttpsError('invalid-argument', 'Valid amount in INR is required');
         }
-        const instance = getRazorpayInstance();
+        const instance = await getRazorpayInstance();
         const options = {
             amount: amount * 100, // amount in the smallest currency unit (paise)
             currency: "INR",
@@ -103,6 +104,7 @@ export const createRazorpayDonationOrderV6 = functions.https.onCall(async (data,
         if (!keyId || !keySecret) {
             throw new functions.https.HttpsError('failed-precondition', 'Giving is not configured for this church yet.');
         }
+        const { default: Razorpay } = await import('razorpay');
         const instance = new Razorpay({
             key_id: keyId,
             key_secret: keySecret,
@@ -201,8 +203,10 @@ export const verifyRazorpaySubscriptionV3 = onCall(async (request) => {
             'subscription.tier': 'premium',
             'subscriptionTier': 'premium',
             'subscription.validUntil': nextDate.toISOString(),
-            'subscription.lastPaymentId': razorpay_payment_id
+            'subscription.lastPaymentId': razorpay_payment_id,
+            'isActive': true
         });
+        clearChurchSubscriptionCache(churchId);
         // Save transaction
         await db.collection('churches').doc(churchId).collection('subscriptions').doc(razorpay_payment_id).set({
             type: 'church',

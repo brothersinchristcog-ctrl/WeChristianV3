@@ -1,6 +1,7 @@
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
+import { isChurchActive } from './utils/subscriptionGuard.js';
 
 const CHURCHES_COLLECTION = 'churches';
 
@@ -211,6 +212,7 @@ export const onChatMessageCreated = onDocumentCreated(
     const senderName = String(msgData.senderName || 'Church Member');
 
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId))) return;
     const chatDoc = await db
       .collection(CHURCHES_COLLECTION)
       .doc(churchId)

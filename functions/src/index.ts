@@ -6,8 +6,11 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { getStorage } from 'firebase-admin/storage';
 import { sendWhatsAppTemplateInternal } from './whatsapp.js';
-import { generateCelebrationImage } from './imageGenerator.js';
 import { randomUUID } from 'crypto';
+import {
+  getActiveChurches,
+  isChurchActive,
+} from './utils/subscriptionGuard.js';
 export {
   weCelebrationDailySweepV3,
   weCelebrationWishCreatedTrigger,
@@ -67,10 +70,10 @@ export const automatedDailyPromise = onSchedule({ schedule: '0 7 * * *', timeZon
     const dStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     const dateStr = today.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
     
-    // Fetch all churches
-    const churchesSnap = await db.collection('churches').get();
-    
-    for (const churchDoc of churchesSnap.docs) {
+    // Fetch active subscribed churches only
+    const activeChurches = await getActiveChurches(db);
+
+    for (const churchDoc of activeChurches) {
       const churchId = churchDoc.id;
       
       // Check if disabled for this specific church
@@ -160,30 +163,28 @@ export const triggerAutomatedBirthdays = onRequest({ timeoutSeconds: 300, cors: 
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const currentMonthStr = monthNames[today.getMonth()] as string;
     
-    const churchesSnap = await db.collection('churches')
-      .where('whatsappIntegrationEnabled', '==', true)
-      .where('automatedWhatsappWishesEnabled', '==', true)
-      .get();
+    const activeChurches = await getActiveChurches(db);
+    const activeChurchIdSet = new Set(activeChurches.map((d) => d.id));
     const enabledChurchIds = new Set<string>();
     const churchTemplates = new Map<string, any>();
-    churchesSnap.forEach((doc: any) => {
-      enabledChurchIds.add(doc.id);
+    activeChurches.forEach((doc: any) => {
       const data = doc.data();
-      const monthly = data.monthlyCelebrationTemplates;
-      const fallback = data.automatedWeCelebrationTemplate || {};
-      const tpl = (monthly && monthly[currentMonthStr]) ? monthly[currentMonthStr] : fallback;
-      // Store the actual church name from the document so we can use it in the image
-      tpl.actualChurchName = data.name || data.churchName || '';
-      churchTemplates.set(doc.id, tpl);
+      if (data.whatsappIntegrationEnabled === true && data.automatedWhatsappWishesEnabled === true) {
+        enabledChurchIds.add(doc.id);
+        const monthly = data.monthlyCelebrationTemplates;
+        const fallback = data.automatedWeCelebrationTemplate || {};
+        const tpl = (monthly && monthly[currentMonthStr]) ? monthly[currentMonthStr] : fallback;
+        // Store the actual church name from the document so we can use it in the image
+        tpl.actualChurchName = data.name || data.churchName || '';
+        churchTemplates.set(doc.id, tpl);
+      }
     });
 
-    const legacyMembersSnap = await db.collection('members').get();
-    const churchMembersSnap = await db.collectionGroup('members').get();
-    
     const processedMemberIds = new Set<string>();
     const bdays: any[] = [];
     
     const processDoc = (doc: any, churchId: string) => {
+      if (!activeChurchIdSet.has(churchId)) return;
       if (processedMemberIds.has(doc.id)) return;
       processedMemberIds.add(doc.id);
       const data = doc.data();
@@ -214,11 +215,14 @@ export const triggerAutomatedBirthdays = onRequest({ timeoutSeconds: 300, cors: 
       }
     };
     
-    legacyMembersSnap.forEach((doc: any) => processDoc(doc, DEFAULT_CHURCH_ID));
-    churchMembersSnap.forEach((doc: any) => {
-      const cId = doc.ref.parent.parent?.id || DEFAULT_CHURCH_ID;
-      processDoc(doc, cId);
-    });
+    if (activeChurchIdSet.has(DEFAULT_CHURCH_ID)) {
+      const legacyMembersSnap = await db.collection('members').get();
+      legacyMembersSnap.forEach((doc: any) => processDoc(doc, DEFAULT_CHURCH_ID));
+    }
+    for (const cDoc of activeChurches) {
+      const membersSnap = await cDoc.ref.collection('members').get();
+      membersSnap.forEach((doc: any) => processDoc(doc, cDoc.id));
+    }
 
     if (bdays.length === 0) {
       console.log('📆 No birthdays celebrating today.');
@@ -307,6 +311,7 @@ export const triggerAutomatedBirthdays = onRequest({ timeoutSeconds: 300, cors: 
           let imageUrl = tpl.imageUrl;
           if (!imageUrl) {
             const color = tpl.themeColor || '#3b82f6';
+            const { generateCelebrationImage } = await import('./imageGenerator.js');
             const pngBuffer = await generateCelebrationImage({
               themeColor: color,
               type: 'birthday',
@@ -376,29 +381,27 @@ export const triggerAutomatedAnniversaries = onRequest({ timeoutSeconds: 300, co
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const currentMonthStr = monthNames[today.getMonth()] as string;
     
-    const churchesSnap = await db.collection('churches')
-      .where('whatsappIntegrationEnabled', '==', true)
-      .where('automatedWhatsappWishesEnabled', '==', true)
-      .get();
+    const activeChurches = await getActiveChurches(db);
+    const activeChurchIdSet = new Set(activeChurches.map((d) => d.id));
     const enabledChurchIds = new Set<string>();
     const churchTemplates = new Map<string, any>();
-    churchesSnap.forEach((doc: any) => {
-      enabledChurchIds.add(doc.id);
+    activeChurches.forEach((doc: any) => {
       const data = doc.data();
-      const monthly = data.monthlyCelebrationTemplates;
-      const fallback = data.automatedWeCelebrationTemplate || {};
-      const tpl = (monthly && monthly[currentMonthStr]) ? monthly[currentMonthStr] : fallback;
-      tpl.actualChurchName = data.name || data.churchName || '';
-      churchTemplates.set(doc.id, tpl);
+      if (data.whatsappIntegrationEnabled === true && data.automatedWhatsappWishesEnabled === true) {
+        enabledChurchIds.add(doc.id);
+        const monthly = data.monthlyCelebrationTemplates;
+        const fallback = data.automatedWeCelebrationTemplate || {};
+        const tpl = (monthly && monthly[currentMonthStr]) ? monthly[currentMonthStr] : fallback;
+        tpl.actualChurchName = data.name || data.churchName || '';
+        churchTemplates.set(doc.id, tpl);
+      }
     });
 
-    const legacyMembersSnap = await db.collection('members').get();
-    const churchMembersSnap = await db.collectionGroup('members').get();
-    
     const processedMemberIds = new Set<string>();
     const annivs: any[] = [];
     
     const processDoc = (doc: any, churchId: string) => {
+      if (!activeChurchIdSet.has(churchId)) return;
       if (processedMemberIds.has(doc.id)) return;
       processedMemberIds.add(doc.id);
       const data = doc.data();
@@ -449,11 +452,14 @@ export const triggerAutomatedAnniversaries = onRequest({ timeoutSeconds: 300, co
       }
     };
     
-    legacyMembersSnap.forEach((doc: any) => processDoc(doc, DEFAULT_CHURCH_ID));
-    churchMembersSnap.forEach((doc: any) => {
-      const cId = doc.ref.parent.parent?.id || DEFAULT_CHURCH_ID;
-      processDoc(doc, cId);
-    });
+    if (activeChurchIdSet.has(DEFAULT_CHURCH_ID)) {
+      const legacyMembersSnap = await db.collection('members').get();
+      legacyMembersSnap.forEach((doc: any) => processDoc(doc, DEFAULT_CHURCH_ID));
+    }
+    for (const cDoc of activeChurches) {
+      const membersSnap = await cDoc.ref.collection('members').get();
+      membersSnap.forEach((doc: any) => processDoc(doc, cDoc.id));
+    }
 
     if (annivs.length === 0) {
       console.log('📆 No wedding anniversaries celebrating today.');
@@ -552,7 +558,8 @@ export const triggerAutomatedAnniversaries = onRequest({ timeoutSeconds: 300, co
             let imageUrl = tpl.imageUrl;
             if (!imageUrl) {
               const color = tpl.themeColor || '#3b82f6';
-              const pngBuffer = await generateCelebrationImage({
+              const { generateCelebrationImage } = await import('./imageGenerator.js');
+            const pngBuffer = await generateCelebrationImage({
                 themeColor: color,
                 type: 'anniversary',
                 name: couple,
@@ -622,29 +629,27 @@ export const triggerAutomatedBaptisms = onRequest({ timeoutSeconds: 300, cors: t
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const currentMonthStr = monthNames[today.getMonth()] as string;
     
-    const churchesSnap = await db.collection('churches')
-      .where('whatsappIntegrationEnabled', '==', true)
-      .where('automatedWhatsappWishesEnabled', '==', true)
-      .get();
+    const activeChurches = await getActiveChurches(db);
+    const activeChurchIdSet = new Set(activeChurches.map((d) => d.id));
     const enabledChurchIds = new Set<string>();
     const churchTemplates = new Map<string, any>();
-    churchesSnap.forEach((doc: any) => {
-      enabledChurchIds.add(doc.id);
+    activeChurches.forEach((doc: any) => {
       const data = doc.data();
-      const monthly = data.monthlyCelebrationTemplates;
-      const fallback = data.automatedWeCelebrationTemplate || {};
-      const tpl = (monthly && monthly[currentMonthStr]) ? monthly[currentMonthStr] : fallback;
-      tpl.actualChurchName = data.name || data.churchName || '';
-      churchTemplates.set(doc.id, tpl);
+      if (data.whatsappIntegrationEnabled === true && data.automatedWhatsappWishesEnabled === true) {
+        enabledChurchIds.add(doc.id);
+        const monthly = data.monthlyCelebrationTemplates;
+        const fallback = data.automatedWeCelebrationTemplate || {};
+        const tpl = (monthly && monthly[currentMonthStr]) ? monthly[currentMonthStr] : fallback;
+        tpl.actualChurchName = data.name || data.churchName || '';
+        churchTemplates.set(doc.id, tpl);
+      }
     });
 
-    const legacyMembersSnap = await db.collection('members').get();
-    const churchMembersSnap = await db.collectionGroup('members').get();
-    
     const processedMemberIds = new Set<string>();
     const baptisms: any[] = [];
     
     const processDoc = (doc: any, churchId: string) => {
+      if (!activeChurchIdSet.has(churchId)) return;
       if (processedMemberIds.has(doc.id)) return;
       processedMemberIds.add(doc.id);
       const data = doc.data();
@@ -681,11 +686,14 @@ export const triggerAutomatedBaptisms = onRequest({ timeoutSeconds: 300, cors: t
       }
     };
     
-    legacyMembersSnap.forEach((doc: any) => processDoc(doc, DEFAULT_CHURCH_ID));
-    churchMembersSnap.forEach((doc: any) => {
-      const cId = doc.ref.parent.parent?.id || DEFAULT_CHURCH_ID;
-      processDoc(doc, cId);
-    });
+    if (activeChurchIdSet.has(DEFAULT_CHURCH_ID)) {
+      const legacyMembersSnap = await db.collection('members').get();
+      legacyMembersSnap.forEach((doc: any) => processDoc(doc, DEFAULT_CHURCH_ID));
+    }
+    for (const cDoc of activeChurches) {
+      const membersSnap = await cDoc.ref.collection('members').get();
+      membersSnap.forEach((doc: any) => processDoc(doc, cDoc.id));
+    }
 
     if (baptisms.length === 0) {
       console.log('📆 No baptism anniversaries celebrating today.');
@@ -775,7 +783,8 @@ export const triggerAutomatedBaptisms = onRequest({ timeoutSeconds: 300, cors: t
             let imageUrl = tpl.imageUrl;
             if (!imageUrl) {
               const color = tpl.themeColor || '#3b82f6'; // Default blue
-              const pngBuffer = await generateCelebrationImage({
+              const { generateCelebrationImage } = await import('./imageGenerator.js');
+            const pngBuffer = await generateCelebrationImage({
                 themeColor: color,
                 type: 'baptism',
                 name: member.name,
@@ -856,6 +865,9 @@ export const processBroadcastPushNotifications = functionsCompat
       let query: any = db.collection('users');
       
       const churchId = context.params.churchId;
+      if (churchId && !(await isChurchActive(db, churchId))) {
+        return;
+      }
       if (churchId) {
         query = query.where('primaryChurchId', '==', churchId);
       }
@@ -1062,6 +1074,10 @@ async function fetchPage(url: string): Promise<string> {
  */
 export const checkYouTubeLive = onSchedule({ schedule: '*/15 * * * *', maxInstances: 3 }, async (event) => {
   try {
+    const db = getDb();
+    if (!(await isChurchActive(db, DEFAULT_CHURCH_ID))) {
+      return;
+    }
     console.log('⏰ Checking YouTube Live status...');
     const url = 'https://www.youtube.com/@Brothersinchristfellowship/live';
     const html = await fetchPage(url).catch(() => '');
@@ -1078,7 +1094,6 @@ export const checkYouTubeLive = onSchedule({ schedule: '*/15 * * * *', maxInstan
     
     const liveUrl = videoId ? `https://www.youtube.com/watch?v=${videoId}` : url;
     
-    const db = getDb();
     const liveRef = db.collection('churches').doc(DEFAULT_CHURCH_ID).collection('settings').doc('youtube_live');
     const liveSnap = await liveRef.get();
     

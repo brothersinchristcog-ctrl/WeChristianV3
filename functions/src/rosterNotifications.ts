@@ -9,6 +9,7 @@ import type {
   QueryDocumentSnapshot,
   DocumentSnapshot,
 } from 'firebase-admin/firestore';
+import { getActiveChurches, isChurchActive } from './utils/subscriptionGuard.js';
 
 const CHURCHES_COLLECTION = 'churches';
 
@@ -399,6 +400,7 @@ export const onServiceAssignmentQueueDispatched = onDocumentWritten(
 
     const { churchId, serviceId, roleId } = event.params;
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId))) return;
     const queueRef = afterSnap.ref;
     const queueData = afterSnap.data();
     if (!queueData) return;
@@ -448,6 +450,7 @@ export const onServiceAssignmentResponded = onDocumentUpdated(
     const queueRef = change.after.ref;
     const { churchId, serviceId, roleId } = event.params;
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId))) return;
 
     const curIdx = afterData.currentCandidateIndex || 0;
     const candidates = afterData.candidates || [];
@@ -558,8 +561,8 @@ export const checkServiceAssignmentTimeoutsCron = onSchedule(
         queueDocs = activeQueuesSnap.docs;
       } catch (cgErr) {
         console.warn('[RosterCron] collectionGroup on assignmentQueues requires index or failed, falling back to churches scan:', cgErr);
-        const churchesSnap = await db.collection(CHURCHES_COLLECTION).get();
-        for (const cDoc of churchesSnap.docs) {
+        const activeChurches = await getActiveChurches(db);
+        for (const cDoc of activeChurches) {
           const churchPlansSnap = await cDoc.ref.collection('servicePlans').get();
           for (const planDoc of churchPlansSnap.docs) {
             const queues = await planDoc.ref.collection('assignmentQueues').where('status', '==', 'pending').get();
@@ -569,6 +572,7 @@ export const checkServiceAssignmentTimeoutsCron = onSchedule(
       }
 
       let timedOutCount = 0;
+      const activeChurchMemo = new Map<string, boolean>();
       const planCache = new Map<string, { exists: boolean; data: any }>();
       const expiredByService = new Map<
         string,
@@ -587,6 +591,10 @@ export const checkServiceAssignmentTimeoutsCron = onSchedule(
         // Validate parent service plan exists and is still active/upcoming so deleted or past plans never alert admins
         const planRef = doc.ref.parent.parent;
         if (!planRef) continue;
+        const docChurchId = String(data.churchId || planRef.parent.parent?.id || '');
+        if (docChurchId && !(await isChurchActive(db, docChurchId, { localMemo: activeChurchMemo }))) {
+          continue;
+        }
         let cachedPlan = planCache.get(planRef.path);
         if (!cachedPlan) {
           const planSnap = await planRef.get();
@@ -766,8 +774,8 @@ export const sendServiceRosterRemindersCron = onSchedule(
         serviceDocs = servicesSnap.docs;
       } catch (cgErr) {
         console.warn('[RosterCron] collectionGroup on servicePlans requires index or failed, falling back to churches scan:', cgErr);
-        const churchesSnap = await db.collection(CHURCHES_COLLECTION).get();
-        for (const cDoc of churchesSnap.docs) {
+        const activeChurches = await getActiveChurches(db);
+        for (const cDoc of activeChurches) {
           const plansSnap = await cDoc.ref
             .collection('servicePlans')
             .where('status', '==', 'published')
@@ -777,10 +785,12 @@ export const sendServiceRosterRemindersCron = onSchedule(
         }
       }
 
+      const activeChurchMemo = new Map<string, boolean>();
       for (const sDoc of serviceDocs) {
         const sData = sDoc.data() || {};
         const churchId = String(sData.churchId || sDoc.ref.parent.parent?.id || '');
         if (!churchId) continue;
+        if (!(await isChurchActive(db, churchId, { localMemo: activeChurchMemo }))) continue;
 
         const queuesSnap = await sDoc.ref.collection('assignmentQueues').where('status', '==', 'confirmed').get();
 
@@ -862,6 +872,10 @@ export const dispatchServiceAssignmentNotificationHttp = onRequest(
       }
       const db = getFirestore();
       const targetChurch = String(churchId);
+      if (!(await isChurchActive(db, targetChurch, { cacheInactive: false }))) {
+        res.status(403).json({ error: 'Church subscription is inactive or expired.' });
+        return;
+      }
       const queueRef = db
         .collection(CHURCHES_COLLECTION)
         .doc(targetChurch)
@@ -923,6 +937,7 @@ export const onServiceRehearsalCreated = onDocumentCreated(
 
     const { churchId, serviceId } = event.params;
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId))) return;
     const rData = snap.data();
 
     const rehearsalName = String(rData.rehearsalName || 'Worship Rehearsal');
@@ -1578,6 +1593,7 @@ export const onServicePlanPublished = onDocumentWritten(
 
     const { churchId, serviceId } = event.params;
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId))) return;
 
     // Only trigger when transitioning to 'published'
     if (afterData.status === 'published' && beforeData?.status !== 'published') {
@@ -1678,6 +1694,10 @@ export const bookResponsibilitySlotHttp = onRequest(
       }
       const db = getFirestore();
       const targetChurch = String(churchId);
+      if (!(await isChurchActive(db, targetChurch, { cacheInactive: false }))) {
+        res.status(403).json({ error: 'Church subscription is inactive or expired.' });
+        return;
+      }
       const queueRef = db
         .collection(CHURCHES_COLLECTION)
         .doc(targetChurch)
@@ -1765,6 +1785,10 @@ export const declineResponsibilitySlotHttp = onRequest(
       }
       const db = getFirestore();
       const targetChurch = String(churchId);
+      if (!(await isChurchActive(db, targetChurch, { cacheInactive: false }))) {
+        res.status(403).json({ error: 'Church subscription is inactive or expired.' });
+        return;
+      }
       const serviceIdStr = String(serviceId);
       const roleIdStr = String(roleId);
       const memberIdStr = String(memberId);

@@ -1,4 +1,5 @@
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
+import { isChurchActive } from './utils/subscriptionGuard.js';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { OAuth2Client } from 'google-auth-library';
 import axios from 'axios';
@@ -52,6 +53,9 @@ export const getYoutubeAuthUrl = onCall({ cors: true, invoker: 'public' }, async
     const { churchId } = request.data || {};
     if (!churchId) {
         throw new HttpsError('invalid-argument', 'churchId is required.');
+    }
+    if (!(await isChurchActive(getDb(), String(churchId), { cacheInactive: false }))) {
+        throw new HttpsError('permission-denied', 'Church subscription is inactive or expired. Please renew to start live streams.');
     }
     const oauth2Client = createOAuth2Client();
     const authUrl = oauth2Client.generateAuthUrl({
@@ -237,6 +241,9 @@ export const createZoomWithYouTubeLive = onCall({ cors: true, invoker: 'public' 
     }
     if (!churchId) {
         throw new HttpsError('invalid-argument', 'churchId is required.');
+    }
+    if (!(await isChurchActive(getDb(), String(churchId), { cacheInactive: false }))) {
+        throw new HttpsError('permission-denied', 'Church subscription is inactive or expired. Please renew to start live streams.');
     }
     const startDt = startTime ? new Date(startTime) : new Date();
     const endDt = endTime ? new Date(endTime) : new Date(startDt.getTime() + 60 * 60 * 1000);

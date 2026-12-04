@@ -5,6 +5,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { encodeGeohash, geohashQueryBoundsForRadius, haversineDistanceKm, } from './utils/geohash.js';
+import { isChurchActive } from './utils/subscriptionGuard.js';
 export const GOOGLE_MAPS_GEOCODING_KEY = defineSecret('GOOGLE_MAPS_GEOCODING_KEY');
 const REGION = 'asia-south1';
 const ADMIN_ROLES = new Set([
@@ -690,6 +691,8 @@ export const onChurchMemberLocationWrite = onDocumentWritten({
     const churchId = event.params.churchId;
     const memberId = event.params.memberId;
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId)))
+        return;
     const beforeSnap = event.data?.before;
     const afterSnap = event.data?.after;
     if (!afterSnap || !afterSnap.exists) {
@@ -766,6 +769,8 @@ export const onCareCellMembershipLocationSync = onDocumentWritten({
     if (!memberId)
         return;
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId)))
+        return;
     const locRef = db
         .collection('churches')
         .doc(churchId)
@@ -848,6 +853,8 @@ export const onCareCellVisitLocationSync = onDocumentWritten({
     if (affectedIds.size === 0)
         return;
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId)))
+        return;
     const visitDate = cleanStr(afterData?.visitDate);
     const visitTime = cleanStr(afterData?.visitTime);
     const status = cleanStr(afterData?.status);
@@ -911,6 +918,9 @@ export const syncChurchMemberLocations = onCall({
         throw new HttpsError('invalid-argument', 'churchId is required.');
     }
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId, { cacheInactive: false }))) {
+        throw new HttpsError('permission-denied', 'Church subscription is inactive or expired. Please renew to sync member locations.');
+    }
     const { isAdmin, leaderCellIds } = await assertAdminOrLeader(db, churchId, uid);
     const apiKey = GOOGLE_MAPS_GEOCODING_KEY.value() || '';
     const [membersSnap, membershipsSnap, cellsSnap, existingLocsSnap] = await Promise.all([
@@ -1002,6 +1012,9 @@ export const saveMemberHomeLocationPin = onCall({ region: REGION }, async (reque
         throw new HttpsError('invalid-argument', 'churchId and memberId are required.');
     }
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId, { cacheInactive: false }))) {
+        throw new HttpsError('permission-denied', 'Church subscription is inactive or expired. Please renew to save home locations.');
+    }
     const memberRef = db
         .collection('churches')
         .doc(churchId)
@@ -1133,6 +1146,9 @@ export const findNearbyChurchMembers = onCall({ region: REGION }, async (request
         throw new HttpsError('invalid-argument', 'churchId, centerLatitude, and centerLongitude are required.');
     }
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId, { cacheInactive: false }))) {
+        throw new HttpsError('permission-denied', 'Church subscription is inactive or expired. Please renew to sync member locations.');
+    }
     const { isAdmin, leaderCellIds } = await assertAdminOrLeader(db, churchId, uid);
     const bounds = geohashQueryBoundsForRadius(centerLat, centerLng, radiusKm);
     const baseQuery = db.collection('churches').doc(churchId).collection('memberLocations');

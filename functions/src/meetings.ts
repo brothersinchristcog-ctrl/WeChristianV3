@@ -1,6 +1,7 @@
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import axios from 'axios';
+import { isChurchActive } from './utils/subscriptionGuard.js';
 
 const getDb = () => getFirestore();
 
@@ -71,6 +72,16 @@ export const createZoomMeeting = onCall({ cors: true, invoker: 'public' }, async
 
   if (!title) {
     throw new HttpsError('invalid-argument', 'Title is required for the meeting.');
+  }
+
+  if (churchId) {
+    const active = await isChurchActive(getDb(), String(churchId), { cacheInactive: false });
+    if (!active) {
+      throw new HttpsError(
+        'permission-denied',
+        'Church subscription is inactive or expired. Please renew to create Zoom meetings.'
+      );
+    }
   }
 
   try {

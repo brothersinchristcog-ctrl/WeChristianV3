@@ -1,6 +1,7 @@
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
+import { isChurchActive } from './utils/subscriptionGuard.js';
 const CHURCHES_COLLECTION = 'churches';
 function getMessagePreviewText(msgData) {
     const type = String(msgData?.type || 'text');
@@ -207,6 +208,8 @@ export const onChatMessageCreated = onDocumentCreated('churches/{churchId}/chats
     const senderId = String(msgData.senderId || '').trim();
     const senderName = String(msgData.senderName || 'Church Member');
     const db = getFirestore();
+    if (!(await isChurchActive(db, churchId)))
+        return;
     const chatDoc = await db
         .collection(CHURCHES_COLLECTION)
         .doc(churchId)

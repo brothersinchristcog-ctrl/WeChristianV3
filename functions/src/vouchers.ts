@@ -1,5 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
+import { clearChurchSubscriptionCache } from './utils/subscriptionGuard.js';
 
 /**
  * Callable Cloud Function: redeemVoucherV1
@@ -140,6 +141,7 @@ export const redeemVoucherV1 = onCall(async (request) => {
       };
     });
 
+    clearChurchSubscriptionCache(churchId);
     return result;
   } catch (error: any) {
     console.error('redeemVoucherV1 Error:', error);

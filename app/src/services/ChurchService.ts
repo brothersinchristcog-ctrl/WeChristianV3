@@ -455,7 +455,8 @@ class ChurchService {
     try {
       await firestore().collection('churches').doc(churchId).update({
         'subscription.validUntil': date.toISOString(),
-        'subscription.status': 'active'
+        'subscription.status': 'active',
+        'isActive': true
       });
     } catch (error) {
       console.error('Error setting subscription expiry:', error);
@@ -479,7 +480,8 @@ class ChurchService {
       
       await firestore().collection('churches').doc(churchId).update({
         'subscription.validUntil': currentExpiry.toISOString(),
-        'subscription.status': 'active'
+        'subscription.status': 'active',
+        'isActive': true
       });
     } catch (error) {
       console.error('Error extending subscription:', error);

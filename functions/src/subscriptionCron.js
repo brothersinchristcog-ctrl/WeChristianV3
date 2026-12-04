@@ -1,6 +1,7 @@
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { getMessaging } from 'firebase-admin/messaging';
 import { getFirestore } from 'firebase-admin/firestore';
+import { clearChurchSubscriptionCache, parseSubscriptionDate } from './utils/subscriptionGuard.js';
 /**
  * Scheduled cron job to check church subscription expirations and send push notifications.
  * Runs daily at 9:00 AM.
@@ -26,37 +27,17 @@ export const checkSubscriptionExpirations = onSchedule({
         let notificationsSent = 0;
         let expiredUpdated = 0;
         for (const doc of churchesSnapshot.docs) {
+            if (doc.id === 'global' || doc.id === 'default')
+                continue;
             const data = doc.data();
             // Calculate expiration date
-            let expirationDate = null;
-            if (data.subscription?.validUntil) {
-                let validUntil = data.subscription.validUntil;
-                if (typeof validUntil === 'string') {
-                    expirationDate = new Date(validUntil);
-                }
-                else if (validUntil.toDate) {
-                    expirationDate = validUntil.toDate();
-                }
-                else if (validUntil.seconds) {
-                    expirationDate = new Date(validUntil.seconds * 1000);
-                }
-            }
+            let expirationDate = parseSubscriptionDate(data.subscription?.validUntil) ||
+                parseSubscriptionDate(data.subscription?.trialEndsAt);
             if (!expirationDate) {
-                // Fallback to 60 days after createdAt
-                let createdAt = data.createdAt;
-                if (createdAt) {
-                    if (typeof createdAt === 'string') {
-                        expirationDate = new Date(createdAt);
-                    }
-                    else if (createdAt.toDate) {
-                        expirationDate = createdAt.toDate();
-                    }
-                    else if (createdAt.seconds) {
-                        expirationDate = new Date(createdAt.seconds * 1000);
-                    }
-                    if (expirationDate) {
-                        expirationDate.setDate(expirationDate.getDate() + 60); // 60 days trial
-                    }
+                const createdDate = parseSubscriptionDate(data.createdAt);
+                if (createdDate) {
+                    createdDate.setDate(createdDate.getDate() + 60); // 60 days trial
+                    expirationDate = createdDate;
                 }
             }
             if (!expirationDate) {
@@ -73,9 +54,20 @@ export const checkSubscriptionExpirations = onSchedule({
                         'subscription.status': 'expired',
                         isActive: false
                     });
+                    clearChurchSubscriptionCache(doc.id);
                     expiredUpdated++;
                 }
                 continue;
+            }
+            // Self-heal isActive flag for active/trialing churches with valid future expiry
+            const subStatus = String(data.subscription?.status || '').toLowerCase();
+            if (subStatus !== 'inactive' &&
+                subStatus !== 'cancelled' &&
+                subStatus !== 'canceled' &&
+                subStatus !== 'suspended' &&
+                data.isActive !== true) {
+                await doc.ref.update({ isActive: true });
+                clearChurchSubscriptionCache(doc.id);
             }
             // 2. Check for upcoming expiry notifications
             if (daysLeft === 3 || daysLeft === 1 || daysLeft === 0) {

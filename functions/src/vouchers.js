@@ -1,5 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
+import { clearChurchSubscriptionCache } from './utils/subscriptionGuard.js';
 /**
  * Callable Cloud Function: redeemVoucherV1
  * Validates and atomically redeems a voucher code for a church.
@@ -122,6 +123,7 @@ export const redeemVoucherV1 = onCall(async (request) => {
                 previousExpiry: baseDate !== now ? baseDate.toISOString() : undefined,
             };
         });
+        clearChurchSubscriptionCache(churchId);
         return result;
     }
     catch (error) {
