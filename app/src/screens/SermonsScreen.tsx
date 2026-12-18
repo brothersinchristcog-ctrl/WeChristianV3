@@ -76,6 +76,19 @@ const getCategoryColor = (cat: string) => {
   return DYNAMIC_PALETTE[Math.abs(hash) % DYNAMIC_PALETTE.length];
 };
 
+export const POSTER: [string, string][] = [
+  ['#2a1450', '#d9672a'],
+  ['#3a1a4a', '#e0508a'],
+  ['#1a2144', '#5a2a1e'],
+  ['#14407a', '#1d9bd8'],
+];
+
+export const getSermonCardColor = (index: number): { name: string; color: string } => {
+  const safeIndex = typeof index === 'number' && !isNaN(index) ? Math.abs(index) : 0;
+  const color = DYNAMIC_PALETTE[safeIndex % DYNAMIC_PALETTE.length];
+  return { name: `Color ${safeIndex}`, color };
+};
+
 export default function SermonsScreen({ navigation }: any) {
   const { isDark, toggleTheme, colors } = useTheme();
   const { t } = useLanguage();

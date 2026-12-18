@@ -421,6 +421,47 @@ class NotificationService {
           }
           break;
         }
+        case 'job_application_admin':
+          navigateToAdmin({ targetTab: 'Job Circle' });
+          break;
+        case 'job_opportunity_new':
+        case 'job_application_member':
+          nav.navigate('JobCircle');
+          break;
+        case 'kids_safety_admin':
+          navigateToAdmin({ targetTab: 'Kids Ministry' });
+          break;
+        case 'kids_check_in':
+        case 'kids_check_out':
+        case 'kids_absent':
+          nav.navigate('KidsMinistry');
+          break;
+        case 'matrimony_profile_admin':
+        case 'matrimony_report_admin':
+          navigateToAdmin({ targetTab: 'We Christian Matrimony' });
+          break;
+        case 'matrimony_chat':
+        case 'interest_received':
+        case 'mutual_match':
+        case 'photo_request_received':
+        case 'photo_request_approved':
+        case 'profile_shortlisted':
+        case 'profile_view':
+        case 'daily_matches':
+        case 'recently_joined':
+        case 'new_matches':
+        case 'daily_recommendation':
+        case 'city_matches':
+        case 'photo_matches':
+        case 'membership_offers':
+        case 'profile_approved':
+        case 'profile_rejected':
+        case 'profile_review_required':
+        case 'profile_inactivated':
+        case 'profile_activated':
+        case 'subscription_granted':
+          nav.navigate('Matrimony');
+          break;
         default:
           if (id) {
             nav.navigate('Updates', { highlightId: id, highlightType: type });

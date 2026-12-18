@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
-import { Home, Heart, BookOpen, HandCoins, User, ShieldCheck, Users as UsersSwitch } from 'lucide-react-native';
+import { Home, Heart, BookOpen, HandCoins, User, ShieldCheck, Users as UsersSwitch, HeartHandshake } from 'lucide-react-native';
 import { ActivityIndicator, View, Text, StyleSheet, Alert, Platform, TouchableOpacity, AppState, Image, Animated, PanResponder, Dimensions } from 'react-native';
+import Svg, { Path as SvgPath, Defs as SvgDefs, LinearGradient as SvgLinearGradient, Stop as SvgStop, Circle as SvgCircle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import firestore from '@react-native-firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -88,6 +89,10 @@ import ChatRoomScreen from '../screens/chat/ChatRoomScreen';
 import CreateGroupScreen from '../screens/chat/CreateGroupScreen';
 import GroupInfoScreen from '../screens/chat/GroupInfoScreen';
 import ChatService from '../services/ChatService';
+import KidsMinistryScreen from '../screens/kids_ministry/KidsMinistryScreen';
+import JobCircleScreen from '../screens/job_circle/JobCircleScreen';
+import MatrimonyNavigator from '../modules/matrimony/navigation/MatrimonyNavigator';
+import AdminMatrimonyProfileDetailScreen from '../screens/admin/AdminMatrimonyProfileDetailScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -121,12 +126,83 @@ const CustomTabBarButton = ({ children, onPress }: any) => (
   </TouchableOpacity>
 );
 
+const MatrimonySlantedCardBg = () => {
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const w = size.w;
+  const h = size.h;
+  const pathD = w > 0 && h > 0
+    ? `M 14 0 L ${w + 6} 0 L ${w + 6} ${h} L 22 ${h} Q 13 ${h} 11 ${h - 9} L 2 10 Q 0 0 10 0 Z`
+    : '';
+
+  return (
+    <View
+      pointerEvents="none"
+      onLayout={(e) => {
+        const { width: lw, height: lh } = e.nativeEvent.layout;
+        if (Math.abs(lw - size.w) > 0.5 || Math.abs(lh - size.h) > 0.5) {
+          setSize({ w: lw, h: lh });
+        }
+      }}
+      style={StyleSheet.absoluteFill}
+    >
+      <LinearGradient
+        colors={['#EA580C', '#C2410C']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ position: 'absolute', top: 0, bottom: 0, left: 16, right: -6 }}
+      />
+      {w > 0 && h > 0 ? (
+        <Svg
+          width={w + 6}
+          height={h}
+          viewBox={`0 0 ${w + 6} ${h}`}
+          style={{ position: 'absolute', top: 0, left: 0 }}
+        >
+          <SvgDefs>
+            <SvgLinearGradient id="matrimonyOrangeGrad" x1="0" y1="0" x2="1" y2="1">
+              <SvgStop offset="0%" stopColor="#EA580C" />
+              <SvgStop offset="100%" stopColor="#C2410C" />
+            </SvgLinearGradient>
+          </SvgDefs>
+          <SvgPath d={pathD} fill="url(#matrimonyOrangeGrad)" />
+        </Svg>
+      ) : null}
+    </View>
+  );
+};
+
+const MatrimonyCoupleHeartIcon = ({ size = 18, color = '#FFFFFF' }: { size?: number; color?: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <SvgPath
+      d="M12 20.5C12 20.5 3.5 15.2 3.5 9.2C3.5 6.3 5.8 4 8.6 4C10.3 4 11.4 4.9 12 5.9C12.6 4.9 13.7 4 15.4 4C18.2 4 20.5 6.3 20.5 9.2C20.5 15.2 12 20.5 12 20.5Z"
+      stroke={color}
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <SvgCircle cx="9.6" cy="10.2" r="1.45" stroke={color} strokeWidth={1.45} />
+    <SvgCircle cx="14.4" cy="10.2" r="1.45" stroke={color} strokeWidth={1.45} />
+    <SvgPath
+      d="M7.4 14.3C7.7 12.9 8.6 12.3 9.6 12.3C10.6 12.3 11.4 12.9 11.7 14.1"
+      stroke={color}
+      strokeWidth={1.45}
+      strokeLinecap="round"
+    />
+    <SvgPath
+      d="M12.3 14.1C12.6 12.9 13.4 12.3 14.4 12.3C15.4 12.3 16.3 12.9 16.6 14.3"
+      stroke={color}
+      strokeWidth={1.45}
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
   const TABS = [
     { key: 'Home',       navKey: 'nav.home',       defaultLabel: 'Home',       Icon: Home,          bg: '#1a2d5a', fg: '#1a2d5a' },
     { key: 'Promise',    navKey: 'nav.promise',    defaultLabel: 'Promise',    Icon: BookOpen,      bg: '#0F766E', fg: '#0F766E' },
     { key: 'Sermons',    navKey: 'nav.sermons',    defaultLabel: 'Sermons',    Icon: Mic,           bg: '#D8632E', fg: '#D8632E' },
     { key: 'Prayer',     navKey: 'nav.prayer',     defaultLabel: 'Prayer',     Icon: Heart,         bg: '#0284C7', fg: '#0284C7' },
-    { key: 'Profile',    navKey: 'nav.profile',    defaultLabel: 'Profile',    Icon: UserIcon,      bg: '#27272A', fg: '#27272A' },
+    { key: 'Matrimony',  navKey: 'nav.matrimony',  defaultLabel: 'We Christian\nMatrimony', Icon: HeartHandshake, bg: '#EA580C', fg: '#EA580C' },
   ] as const;
 
   const getTabConfig = (routeName: string, useDailyVerse: boolean = false, t?: (k: string) => string) => {
@@ -228,9 +304,39 @@ const CustomTabBarButton = ({ children, onPress }: any) => (
             }
           };
 
-          return (
-            <TouchableOpacity
-              key={index}
+            if (config.key === 'Matrimony') {
+              return (
+                <TouchableOpacity
+                  key={index}
+                  accessibilityRole="button"
+                  accessibilityState={isFocused ? { selected: true } : {}}
+                  accessibilityLabel={options.tabBarAccessibilityLabel}
+                  testID={options.tabBarTestID}
+                  onPress={onPress}
+                  style={styles.pillMatrimonySlot}
+                  activeOpacity={0.85}
+                >
+                  <View style={styles.pillMatrimonyCard}>
+                    <MatrimonySlantedCardBg />
+                    <View style={styles.matrimonyCornerIconWrap}>
+                      <MatrimonyCoupleHeartIcon size={17} color="#FFFFFF" />
+                    </View>
+                    <Text
+                      style={styles.matrimonyCardLabel}
+                      numberOfLines={2}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.72}
+                    >
+                      {'We Christian\nMatrimony'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            }
+
+            return (
+              <TouchableOpacity
+                key={index}
               accessibilityRole="button"
               accessibilityState={isFocused ? { selected: true } : {}}
               accessibilityLabel={options.tabBarAccessibilityLabel}
@@ -520,9 +626,18 @@ function TabNavigator() {
         component={PrayerWallScreen} 
         listeners={{ tabPress: handleFeatureInteraction }}
       />
-      <Tab.Screen 
-        name="Profile" 
-        component={ProfileScreen} 
+      <Tab.Screen
+        name="Matrimony"
+        component={MatrimonyNavigator}
+        listeners={{
+          tabPress: (e: any) => {
+            handleFeatureInteraction(e);
+            if (!e.defaultPrevented) {
+              e.preventDefault();
+              navigation.navigate('Matrimony');
+            }
+          },
+        }}
       />
     </Tab.Navigator>
 
@@ -702,7 +817,11 @@ function Navigation() {
             rawType === 'admin_roster_alert' ||
             rawType === 'testimony_admin' ||
             rawType === 'volunteer_application_admin' ||
-            rawType === 'care_cell_visit_declined';
+            rawType === 'care_cell_visit_declined' ||
+            rawType === 'job_application_admin' ||
+            rawType === 'kids_safety_admin' ||
+            rawType === 'matrimony_profile_admin' ||
+            rawType === 'matrimony_report_admin';
 
           if (isAdminPushType && isAdmin && viewMode !== 'admin') {
             console.log(`Switching to admin view to handle ${rawType} notification`);
@@ -918,6 +1037,11 @@ function Navigation() {
             <Stack.Screen name="ChatRoom" component={renderPremium(ChatRoomScreen)} />
             <Stack.Screen name="CreateGroup" component={renderPremium(CreateGroupScreen)} />
             <Stack.Screen name="GroupInfo" component={renderPremium(GroupInfoScreen)} />
+            <Stack.Screen name="Profile" component={renderPremium(ProfileScreen)} />
+            <Stack.Screen name="KidsMinistry" component={renderPremium(KidsMinistryScreen)} />
+            <Stack.Screen name="JobCircle" component={renderPremium(JobCircleScreen)} />
+            <Stack.Screen name="Matrimony" component={renderPremium(MatrimonyNavigator)} />
+            <Stack.Screen name="AdminMatrimonyProfileDetail" component={AdminMatrimonyProfileDetailScreen} />
           </>
         ) : onboardingComplete ? (
           <>
@@ -973,6 +1097,10 @@ function Navigation() {
             <Stack.Screen name="ChatRoom" component={renderPremium(ChatRoomScreen)} />
             <Stack.Screen name="CreateGroup" component={renderPremium(CreateGroupScreen)} />
             <Stack.Screen name="GroupInfo" component={renderPremium(GroupInfoScreen)} />
+            <Stack.Screen name="Profile" component={renderPremium(ProfileScreen)} />
+            <Stack.Screen name="KidsMinistry" component={renderPremium(KidsMinistryScreen)} />
+            <Stack.Screen name="JobCircle" component={renderPremium(JobCircleScreen)} />
+            <Stack.Screen name="Matrimony" component={renderPremium(MatrimonyNavigator)} />
           </>
         ) : (
           <Stack.Screen name="Onboarding" component={OnboardingScreen} />
@@ -1006,17 +1134,53 @@ const styles = StyleSheet.create({
     height: 65,
     position: 'absolute',
     bottom: Platform.OS === 'ios' ? 65 : 50,
-    left: 20,
-    right: 20,
+    left: 16,
+    right: 16,
     borderRadius: 40,
+    overflow: 'hidden',
     elevation: 15,
     shadowColor: '#000',
     shadowOpacity: 0.2,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 5 },
-    paddingHorizontal: 10,
+    paddingLeft: 10,
+    paddingRight: 0,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pillMatrimonySlot: {
+    flex: 1.42,
+    height: 65,
+    justifyContent: 'center',
+    alignItems: 'stretch',
+    paddingLeft: 2,
+    marginRight: -2,
+    overflow: 'hidden',
+  },
+  pillMatrimonyCard: {
+    flex: 1,
+    position: 'relative',
+    borderTopRightRadius: 40,
+    borderBottomRightRadius: 40,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    paddingLeft: 10,
+    paddingRight: 10,
+    paddingVertical: 4,
+  },
+  matrimonyCornerIconWrap: {
+    alignSelf: 'center',
+    marginRight: 4,
+  },
+  matrimonyCardLabel: {
+    flex: 1,
+    color: '#FFFFFF',
+    fontSize: 9.5,
+    lineHeight: 11,
+    fontWeight: '800',
+    textAlign: 'left',
   },
   tabItem: {
     flex: 1,

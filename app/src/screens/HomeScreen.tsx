@@ -64,7 +64,11 @@ import {
   AlertCircle,
   Layers,
   ClipboardCheck,
-  MessageCircle
+  MessageCircle,
+  Baby,
+  Briefcase,
+  HeartHandshake,
+  User
 } from 'lucide-react-native';
 import ViewShot from 'react-native-view-shot';
 import * as MediaLibrary from 'expo-media-library';
@@ -1842,6 +1846,9 @@ export default function HomeScreen() {
               <Bell color="#fff" size={22} />
               <View style={styles.notifBadge} />
             </TouchableOpacity>
+            <TouchableOpacity style={[styles.actionIconButton, { marginLeft: 8 }]} onPress={() => handleGuestProtectedNavigation('Profile')}>
+              <User color="#fff" size={20} />
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -2305,6 +2312,9 @@ export default function HomeScreen() {
               }} 
             />
             <GridItem isDark={isDark} icon={<Users size={26} color="#fff" />} label={t('home.quickMembers')} color="#db2777" onPress={handleOpenMembers} />
+            <GridItem isDark={isDark} icon={<Baby size={26} color="#fff" />} label="Kids Ministry" color="#0EA5E9" onPress={() => handleGuestProtectedNavigation('KidsMinistry')} />
+            <GridItem isDark={isDark} icon={<Briefcase size={26} color="#fff" />} label="Job Circle" color="#0D9488" onPress={() => handleGuestProtectedNavigation('JobCircle')} />
+            <GridItem isDark={isDark} icon={<HeartHandshake size={26} color="#fff" />} label="We Christian Matrimony" color="#EA580C" onPress={() => handleGuestProtectedNavigation('Matrimony')} />
           </View>
 
           {/* ── Arched Navigation Section ── */}

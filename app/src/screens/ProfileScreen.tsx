@@ -41,7 +41,8 @@ import {
   Briefcase,
   Plus,
   Droplets,
-  HeartHandshake
+  HeartHandshake,
+  Baby
 } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -662,6 +663,33 @@ export default function ProfileScreen({ navigation }: any) {
             sub="Apply to serve & view volunteer assignments" 
             onPress={() => {
               navigation.navigate('Volunteer');
+            }}
+          />
+          <MenuItem 
+            icon={<Baby size={20} color="#0EA5E9" />} 
+            iconBg="#E0F2FE"
+            title="Kids Ministry" 
+            sub="Sunday School, check-in pass & Bible learning" 
+            onPress={() => {
+              navigation.navigate('KidsMinistry');
+            }}
+          />
+          <MenuItem 
+            icon={<Briefcase size={20} color="#0D9488" />} 
+            iconBg="#CCFBF1"
+            title="Job Circle" 
+            sub="Ministry opportunities & church service roles" 
+            onPress={() => {
+              navigation.navigate('JobCircle');
+            }}
+          />
+          <MenuItem 
+            icon={<HeartHandshake size={20} color="#EA580C" />} 
+            iconBg="#FFEDD5"
+            title="We Christian Matrimony" 
+            sub="Verified Christian partner search in your church" 
+            onPress={() => {
+              navigation.navigate('Matrimony');
             }}
           />
 

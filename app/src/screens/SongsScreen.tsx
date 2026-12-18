@@ -51,6 +51,32 @@ const SONGBOOK_KEY = 'cog_my_songbook_ids';
 
 const CATEGORIES = CANONICAL_SONG_CATEGORIES;
 
+const SONG_CARD_COLORS = [
+  { name: 'Royal Navy', color: '#1E3A5F' },
+  { name: 'Deep Teal', color: '#0F766E' },
+  { name: 'Amber Gold', color: '#B45309' },
+  { name: 'Burgundy', color: '#881337' },
+  { name: 'Indigo Night', color: '#312E81' },
+  { name: 'Forest Sage', color: '#14532D' },
+  { name: 'Plum Dusk', color: '#581C87' },
+  { name: 'Slate Blue', color: '#334155' },
+];
+
+export const getSongCardColor = (index: number): { name: string; color: string } => {
+  const safeIndex = typeof index === 'number' && !isNaN(index) ? Math.abs(index) : 0;
+  return SONG_CARD_COLORS[safeIndex % SONG_CARD_COLORS.length];
+};
+
+export const isColorLight = (hex: string): boolean => {
+  if (!hex || !hex.startsWith('#')) return true;
+  const c = hex.replace('#', '');
+  const r = parseInt(c.substring(0, 2), 16) || 0;
+  const g = parseInt(c.substring(2, 4), 16) || 0;
+  const b = parseInt(c.substring(4, 6), 16) || 0;
+  const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+  return brightness > 155;
+};
+
 export default function SongsScreen({ navigation, route }: any) {
   const { isDark, toggleTheme } = useTheme();
   const { language, t } = useLanguage();

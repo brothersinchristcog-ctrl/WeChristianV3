@@ -35,10 +35,12 @@ export interface SubscriptionPlan {
 export interface AppMember {
   id: string; // The uid
   name: string;
+  displayName?: string;
   firstName?: string;
   lastName?: string;
   email?: string;
   phone?: string;
+  motherTongue?: string;
   userType?: string;
   churchId: string;
   primaryChurchId?: string;

@@ -165,6 +165,12 @@ export default function UpdatesScreen({ navigation, route }: any) {
     if (type === 'prayer_request_public') return 'CHURCH PRAYER WALL';
     if (type === 'prayer_request_admin') return 'PRAYER REQUEST';
     if (type === 'prayer_request_member') return 'PRAYER UPDATE';
+    if (type === 'job_opportunity_new') return 'JOB CIRCLE';
+    if (type === 'job_application_admin') return 'JOB APPLICATION';
+    if (type === 'job_application_member') return 'APPLICATION UPDATE';
+    if (type === 'kids_check_in' || type === 'kids_check_out' || type === 'kids_absent') return 'KIDS MINISTRY';
+    if (type === 'kids_safety_admin') return 'KIDS SAFETY';
+    if (type === 'matrimony_profile_admin' || type === 'matrimony_report_admin') return 'WE CHRISTIAN MATRIMONY';
     if (!type) return (t('updates.types.announcement') || 'ANNOUNCEMENT').toUpperCase();
     const trans = t(`updates.types.${type}`);
     return trans && trans !== `updates.types.${type}` ? trans.toUpperCase() : type.toUpperCase();
@@ -404,6 +410,10 @@ export default function UpdatesScreen({ navigation, route }: any) {
                          data.type === 'testimony_admin' ||
                          data.type === 'volunteer_application_admin' ||
                          data.type === 'care_cell_visit_declined' ||
+                         data.type === 'job_application_admin' ||
+                         data.type === 'kids_safety_admin' ||
+                         data.type === 'matrimony_profile_admin' ||
+                         data.type === 'matrimony_report_admin' ||
                          data.targetRole === 'admin' ||
                          data.title?.includes('New Baptism Request') ||
                          data.title?.includes('New Prayer Request') ||
@@ -1013,6 +1023,38 @@ export default function UpdatesScreen({ navigation, route }: any) {
                       navigation.navigate('EventDetails', { eventId: update.eventId });
                     } else {
                       navigation.navigate('Volunteer');
+                    }
+                  } else if (update.type === 'job_application_admin') {
+                    if (isAdmin) {
+                      navigateToAdminTab('Job Circle', { churchId: update.churchId });
+                    } else {
+                      setSelectedUpdate(update);
+                    }
+                  } else if (
+                    update.type === 'job_opportunity_new' ||
+                    update.type === 'job_application_member'
+                  ) {
+                    navigation.navigate('JobCircle');
+                  } else if (update.type === 'kids_safety_admin') {
+                    if (isAdmin) {
+                      navigateToAdminTab('Kids Ministry', { churchId: update.churchId });
+                    } else {
+                      setSelectedUpdate(update);
+                    }
+                  } else if (
+                    update.type === 'kids_check_in' ||
+                    update.type === 'kids_check_out' ||
+                    update.type === 'kids_absent'
+                  ) {
+                    navigation.navigate('KidsMinistry');
+                  } else if (
+                    update.type === 'matrimony_profile_admin' ||
+                    update.type === 'matrimony_report_admin'
+                  ) {
+                    if (isAdmin) {
+                      navigateToAdminTab('We Christian Matrimony', { churchId: update.churchId });
+                    } else {
+                      setSelectedUpdate(update);
                     }
                   } else {
                     setSelectedUpdate(update);

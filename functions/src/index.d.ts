@@ -40,4 +40,13 @@ export * from './vouchers.js';
 export * from './rosterNotifications.js';
 export * from './chatNotifications.js';
 export * from './memberLocations.js';
+export { startMatrimonyRegistration, saveMatrimonyDraft, submitMatrimonyProfile, resetMatrimonyProfile, deactivateMyMatrimonyAccount, deleteMyMatrimonyAccount, getMatrimonyStatus, uploadMatrimonyPhoto, } from './matrimony/registration.js';
+export { getMatrimonyAdminDashboard, getMatrimonyPendingProfiles, getMatrimonyAdminProfileDetail, approveMatrimonyProfile, rejectMatrimonyProfile, requestMatrimonyCorrection, suspendMatrimonyProfile, removeMatrimonyProfileForAbuse, deleteMatrimonyProfile, inactivateMatrimonyProfile, activateMatrimonyProfile, resolveMatrimonyReport, } from './matrimony/admin.js';
+export { onMatrimonyProfileDeleted, onMatrimonyAdminProfileDeleted, } from './matrimony/triggers.js';
+export { getMatrimonyMatches, getMatrimonyHomeSummary, toggleMatrimonyShortlist, recordMatrimonyProfileView, dismissMatrimonyMatch, restoreMatrimonyMatches, getMatrimonyHiddenProfiles, sendMatrimonyInterest, unlockMatrimonyContact, getMatrimonyInterestsHub, respondMatrimonyInterest, reportMatrimonyProfile, requestMatrimonyPhotoAccess, getMatrimonyPhotoRequests, respondMatrimonyPhotoRequest, getMatrimonyNotificationsFeed, manageMatrimonyNotification, getMatrimonyCandidatePhotos, searchMatrimonyById, } from './matrimony/matches.js';
+export { sendDailyMatrimonyMatchNotifications, sendWeeklyMatrimonyDigestNotifications, } from './matrimony/digests.js';
+export { ensureMatrimonyChatRoom, getMatrimonyChatContacts, notifyMatrimonyChatMessage, sendMatrimonyMessage, } from './matrimony/chat.js';
+export { getMatrimonyPlans, getMemberEntitlements, createMatrimonyUpgradeOrder, verifyMatrimonyUpgradePayment, expireMatrimonySubscriptions, } from './matrimony/membership.js';
+export { adminGetMatrimonyPlansAndSubs, adminUpsertMatrimonyPlan, adminGrantComplimentarySubscription, } from './matrimony/adminPlans.js';
+export { seedMatrimonyTestUsers, deleteMatrimonyTestUsers, } from './matrimony/testSeed.js';
 //# sourceMappingURL=index.d.ts.map

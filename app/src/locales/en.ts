@@ -55,6 +55,7 @@ export const en = {
     adminView: 'Admin View',
     memberView: 'Member View',
     serviceRoster: 'Service Roster',
+    matrimony: 'We Christian\nMatrimony',
   },
 
   auth: {

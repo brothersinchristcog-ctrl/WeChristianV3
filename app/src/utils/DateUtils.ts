@@ -223,4 +223,44 @@ export const formatTimeTo12Hour = (timeVal: any): string => {
   return String(timeVal || '');
 };
 
+export const toStandardDateString = (dateVal: any): string => {
+  if (!dateVal) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  if (dateVal?.toDate && typeof dateVal.toDate === 'function') {
+    const d: Date = dateVal.toDate();
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+  if (dateVal instanceof Date && !isNaN(dateVal.getTime())) {
+    return `${dateVal.getFullYear()}-${pad(dateVal.getMonth() + 1)}-${pad(dateVal.getDate())}`;
+  }
+  const str = String(dateVal).trim().split('T')[0];
+  const parts = str.split(/[-/]/);
+  if (parts.length === 3) {
+    if (parts[0].length === 4) {
+      return `${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
+    }
+    if (parts[2].length === 4) {
+      return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+    }
+  }
+  return str;
+};
+
+export const parseLocalDate = (dateVal: any): Date | null => {
+  if (!dateVal) return null;
+  if (dateVal?.toDate && typeof dateVal.toDate === 'function') {
+    return dateVal.toDate();
+  }
+  if (dateVal instanceof Date) {
+    return isNaN(dateVal.getTime()) ? null : dateVal;
+  }
+  const std = toStandardDateString(dateVal);
+  const m = std.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) {
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  const d = new Date(dateVal);
+  return isNaN(d.getTime()) ? null : d;
+};
+
 

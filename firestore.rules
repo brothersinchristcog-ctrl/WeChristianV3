@@ -605,10 +605,283 @@ service cloud.firestore {
         allow read, update, delete: if isChurchAdmin();
       }
 
+      // --- JOB CIRCLE & MINISTRY OPPORTUNITIES ---
+      match /job_circle_categories/{categoryId} {
+        allow read: if isAuthenticated();
+        allow write: if isChurchAdmin();
+      }
+
+      match /job_circle_settings/{settingId} {
+        allow read: if isAuthenticated();
+        allow write: if isChurchAdmin();
+      }
+
+      match /job_circle_opportunities/{opportunityId} {
+        allow read: if isAuthenticated();
+        allow create, delete: if isChurchAdmin();
+        allow update: if isChurchAdmin() || (
+          isAuthenticated() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['applicationsCount'])
+        );
+      }
+
+      match /job_circle_applications/{applicationId} {
+        allow read: if isAuthenticated() && (
+          isChurchAdmin() ||
+          resource.data.memberId == request.auth.uid
+        );
+        allow create: if isAuthenticated() && (
+          isChurchAdmin() ||
+          request.resource.data.memberId == request.auth.uid
+        );
+        allow update: if isChurchAdmin() || (
+          isAuthenticated() &&
+          resource.data.memberId == request.auth.uid &&
+          request.resource.data.status == 'withdrawn'
+        );
+        allow delete: if isChurchAdmin();
+      }
+
+      // --- KIDS MINISTRY & SUNDAY SCHOOL MANAGEMENT SYSTEM ---
+      match /kids_children/{childId} {
+        allow read, create, update: if isAuthenticated();
+        allow delete: if isChurchAdmin();
+      }
+
+      match /kids_classes/{classId} {
+        allow read: if isAuthenticated();
+        allow write: if isChurchAdmin();
+      }
+
+      match /kids_sessions/{sessionId} {
+        allow read, create, update: if isAuthenticated();
+        allow delete: if isChurchAdmin() || (
+          request.auth != null && (
+            resource.data.get('parentMemberId', '') == request.auth.uid ||
+            resource.data.get('familyId', '') == request.auth.uid ||
+            (request.auth.token.phone_number != null && resource.data.get('parentPhone', '') == request.auth.token.phone_number)
+          )
+        );
+      }
+
+      match /kids_program_sessions/{programSessionId} {
+        allow read, create, update: if isAuthenticated();
+        allow delete: if isChurchAdmin();
+      }
+
+      match /kids_attendance/{attendanceId} {
+        allow read, create, update: if isAuthenticated();
+        allow delete: if isChurchAdmin() || (
+          request.auth != null && (
+            resource.data.get('parentMemberId', '') == request.auth.uid ||
+            resource.data.get('familyId', '') == request.auth.uid ||
+            (request.auth.token.phone_number != null && resource.data.get('parentPhone', '') == request.auth.token.phone_number)
+          )
+        );
+      }
+
+      match /kids_teachers/{teacherId} {
+        allow read: if isAuthenticated();
+        allow write: if isChurchAdmin();
+      }
+
+      match /kids_teacher_attendance/{attendanceId} {
+        allow read, write: if isAuthenticated();
+      }
+
+      match /kids_stories/{storyId} {
+        allow read: if true;
+        allow write: if isChurchAdmin();
+      }
+      match /kids_quizzes/{quizId} {
+        allow read: if true;
+        allow write: if isChurchAdmin();
+      }
+      match /kids_songs/{songId} {
+        allow read: if true;
+        allow write: if isChurchAdmin();
+      }
+      match /kids_verses/{verseId} {
+        allow read: if true;
+        allow write: if isChurchAdmin();
+      }
+
+      match /kids_curriculum/{weekId} {
+        allow read: if true;
+        allow write: if isChurchAdmin();
+      }
+
+      match /kids_events/{eventId} {
+        allow read: if true;
+        allow write: if isChurchAdmin();
+        allow update: if isAuthenticated();
+      }
+
+      match /kids_audit_logs/{logId} {
+        allow read, write: if isAuthenticated();
+      }
+
       // Any other church subcollection: authenticated members can read, admins can write
       match /{subcollection}/{docId} {
         allow read: if isAuthenticated();
         allow write: if isChurchAdmin();
+      }
+    }
+
+    // =========================================================================
+    // WE CHRISTIAN MATRIMONY MODULE
+    // =========================================================================
+    function matrimonySignedIn() {
+      return request.auth != null;
+    }
+
+    function isMatrimonyOwner(uid) {
+      return matrimonySignedIn() && request.auth.uid == uid;
+    }
+
+    match /matrimony_profiles/{uid} {
+      allow read: if matrimonySignedIn() && (
+        isMatrimonyOwner(uid) ||
+        (resource.data.profileStatus == 'approved' && resource.data.visibility == 'discoverable')
+      );
+      allow write: if false;
+
+      match /private/{docId} {
+        allow read, write: if false;
+      }
+
+      match /preferences/{docId} {
+        allow read, write: if false;
+      }
+
+      match /verification/{docId} {
+        allow read, write: if false;
+      }
+
+      match /shortlists/{docId} {
+        allow read, write: if false;
+      }
+
+      match /blocks/{docId} {
+        allow read: if isMatrimonyOwner(uid);
+        allow write: if false;
+      }
+    }
+
+    match /matrimony_bans/{uid} {
+      allow read, write: if false;
+    }
+
+    match /matrimony_private/{uid} {
+      allow read, write: if false;
+    }
+
+    match /matrimony_preferences/{uid} {
+      allow read, write: if false;
+    }
+
+    match /matrimony_verifications/{uid} {
+      allow read, write: if false;
+    }
+
+    match /matrimony_interests/{id} {
+      allow read: if matrimonySignedIn() && (
+        resource.data.senderUid == request.auth.uid ||
+        resource.data.receiverUid == request.auth.uid
+      );
+      allow write: if false;
+    }
+
+    match /matrimony_matches/{id} {
+      allow read: if matrimonySignedIn() &&
+        request.auth.uid in resource.data.participantIds;
+      allow write: if false;
+    }
+
+    match /matrimony_recommendations/{uid}/items/{candidateUid} {
+      allow read: if isMatrimonyOwner(uid);
+      allow write: if false;
+    }
+
+    match /matrimony_chats/{chatId} {
+      allow read: if matrimonySignedIn() &&
+        request.auth.uid in resource.data.participantIds;
+      allow write: if false;
+
+      match /messages/{messageId} {
+        allow read: if matrimonySignedIn() &&
+          request.auth.uid in get(/databases/$(database)/documents/matrimony_chats/$(chatId)).data.participantIds;
+        allow write: if false;
+      }
+    }
+
+    match /matrimony_shortlists/{uid}/saved/{targetUid} {
+      allow read, write: if false;
+    }
+
+    match /matrimony_guardians/{uid}/authorized/{guardianUid} {
+      allow read, write: if false;
+    }
+
+    match /matrimony_blocks/{uid}/blocked/{targetUid} {
+      allow read, write: if false;
+    }
+
+    match /matrimony_reports/{id} {
+      allow read, write: if false;
+    }
+
+    match /matrimony_notifications/{id} {
+      allow read: if matrimonySignedIn() &&
+        resource.data.recipientUid == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /matrimony_settings/{id} {
+      allow read: if matrimonySignedIn();
+      allow write: if false;
+    }
+
+    match /matrimony_audit_logs/{id} {
+      allow read, write: if false;
+    }
+
+    match /matrimony_admin_profiles/{uid} {
+      allow read, write: if false;
+    }
+
+    match /matrimony_plans/{planId} {
+      allow read: if matrimonySignedIn();
+      allow write: if false;
+    }
+
+    match /matrimony_subscriptions/{uid} {
+      allow read: if isMatrimonyOwner(uid);
+      allow write: if false;
+    }
+
+    match /matrimony_entitlements/{uid} {
+      allow read: if isMatrimonyOwner(uid);
+      allow write: if false;
+    }
+
+    match /matrimony_usage/{uid} {
+      allow read: if isMatrimonyOwner(uid);
+      allow write: if false;
+    }
+
+    match /matrimony_payment_history/{paymentId} {
+      allow read: if matrimonySignedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    // End-to-End Encryption Identity Public Keys & Encrypted Private Key Backups
+    match /user_e2ee_keys/{uid} {
+      allow read: if request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+      allow write: if request.auth != null && request.auth.uid == uid;
+
+      match /private/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
       }
     }
   }

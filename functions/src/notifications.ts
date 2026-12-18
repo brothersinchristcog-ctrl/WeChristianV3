@@ -3271,3 +3271,1000 @@ export const scheduledVolunteerReminders = onSchedule(
     } catch (err) { console.error('Error in scheduledVolunteerReminders cron:', err); }
   }
 );
+
+// ─────────────────────────────────────────────────────────────
+// 💼 JOB CIRCLE NOTIFICATIONS (Applications & Opportunities)
+// ─────────────────────────────────────────────────────────────
+
+const JOB_CIRCLE_CLAIM_TTL_MS = 2 * 60 * 1000;
+
+async function claimJobCircleNotificationLease(
+  db: FirebaseFirestore.Firestore,
+  docRef: FirebaseFirestore.DocumentReference | undefined,
+  claimAtField: string,
+  shouldSkip: (freshData: Record<string, any>, nowMs: number) => boolean,
+  claimFields: Record<string, any> = {}
+): Promise<boolean> {
+  if (!docRef) return false;
+  const nowMs = Date.now();
+  return db.runTransaction(async (tx) => {
+    const fresh = await tx.get(docRef);
+    if (!fresh.exists) return false;
+    const freshData = fresh.data() || {};
+    if (shouldSkip(freshData, nowMs)) return false;
+    tx.update(docRef, {
+      ...claimFields,
+      [claimAtField]: nowMs,
+    });
+    return true;
+  });
+}
+
+async function releaseJobCircleNotificationLease(
+  docRef: FirebaseFirestore.DocumentReference | undefined,
+  fieldsToDelete: string[]
+): Promise<void> {
+  if (!docRef || fieldsToDelete.length === 0) return;
+  const payload: Record<string, any> = {};
+  for (const field of fieldsToDelete) {
+    payload[field] = FieldValue.delete();
+  }
+  await docRef.update(payload).catch(() => {});
+}
+
+async function resolveScopedChurchAdminTokens(
+  db: FirebaseFirestore.Firestore,
+  churchId: string
+): Promise<{ tokens: string[]; adminUids: string[] }> {
+  const cid = churchId || 'default';
+  const tokenSet = new Set<string>();
+  const adminUidSet = new Set<string>();
+  const addToken = (t: any) => {
+    if (typeof t === 'string' && t.trim().length > 10) tokenSet.add(t.trim());
+  };
+
+  try {
+    const [membersSnap, churchSnap] = await Promise.all([
+      db.collection('churches').doc(cid).collection('members').get(),
+      db.collection('churches').doc(cid).get(),
+    ]);
+    membersSnap.forEach((doc) => {
+      const m = doc.data() || {};
+      const role = String(m.userType || m.role || '').toLowerCase();
+      if (
+        role.includes('admin') ||
+        role.includes('pastor') ||
+        role.includes('super') ||
+        role.includes('leader') ||
+        Boolean(m.isAdmin) ||
+        Boolean(m.isSuperAdmin)
+      ) {
+        adminUidSet.add(doc.id);
+        addToken(m.fcmToken);
+        if (Array.isArray(m.fcmTokens)) m.fcmTokens.forEach(addToken);
+      }
+    });
+    if (churchSnap.exists) {
+      const cData = churchSnap.data() || {};
+      [cData.adminUid, cData.createdBy, cData.pastorUid, cData.ownerUid, ...(Array.isArray(cData.adminUids) ? cData.adminUids : [])]
+        .filter(Boolean)
+        .forEach((uid: string) => adminUidSet.add(String(uid).trim()));
+    }
+    const adminUids = Array.from(adminUidSet);
+    if (adminUids.length > 0) {
+      await Promise.all(
+        adminUids.map(async (uid) => {
+          try {
+            const snap = await db.collection('users').doc(uid).get();
+            if (snap.exists) {
+              const d = snap.data() || {};
+              addToken(d.fcmToken);
+              if (Array.isArray(d.fcmTokens)) d.fcmTokens.forEach(addToken);
+            }
+          } catch (_) {}
+        })
+      );
+    }
+  } catch (_) {}
+
+  return { tokens: Array.from(tokenSet), adminUids: Array.from(adminUidSet) };
+}
+
+async function sendScopedTopicPush(
+  messaging: any,
+  topic: string,
+  title: string,
+  body: string,
+  data: Record<string, string>,
+  channelId: string = 'church_alerts'
+): Promise<boolean> {
+  try {
+    await messaging.send({
+      notification: { title, body },
+      data: {
+        ...data,
+        title,
+        body,
+        channelId,
+        sound: 'default',
+        priority: 'high',
+        click_action: 'FLUTTER_NOTIFICATION_CLICK',
+      },
+      topic,
+      android: {
+        priority: 'high',
+        notification: {
+          title,
+          body,
+          sound: 'default',
+          channelId,
+          priority: 'max',
+          defaultSound: true,
+          defaultVibrateTimings: true,
+          visibility: 'public',
+          clickAction: 'FLUTTER_NOTIFICATION_CLICK',
+        },
+      },
+      apns: {
+        headers: { 'apns-priority': '10', 'apns-push-type': 'alert' },
+        payload: { aps: { alert: { title, body }, sound: 'default', badge: 1, contentAvailable: true } },
+      },
+    });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function writeChurchAndMemberNotifications(
+  db: FirebaseFirestore.Firestore,
+  churchId: string,
+  docId: string,
+  payload: Record<string, any>,
+  targetMemberIds?: string | string[]
+): Promise<boolean> {
+  const cid = churchId || 'default';
+  const docData = { ...payload, churchId: cid, read: false, createdAt: FieldValue.serverTimestamp() };
+  const writes: Promise<any>[] = [
+    db.collection('churches').doc(cid).collection('notifications').doc(docId).set(docData, { merge: true }),
+  ];
+  const memberIds = Array.isArray(targetMemberIds)
+    ? Array.from(new Set(targetMemberIds.map((id) => String(id || '').trim()).filter(Boolean)))
+    : targetMemberIds
+    ? [String(targetMemberIds).trim()].filter(Boolean)
+    : [];
+  for (const memberId of memberIds) {
+    writes.push(
+      db.collection('churches').doc(cid).collection('members').doc(memberId).collection('notifications').doc(docId).set(docData, { merge: true })
+    );
+  }
+  const results = await Promise.allSettled(writes);
+  return results.some((r) => r.status === 'fulfilled');
+}
+
+async function handleJobOpportunityPublishedPush(
+  data: any,
+  churchId: string,
+  opportunityId: string,
+  snapRef?: FirebaseFirestore.DocumentReference
+) {
+  if (!data || data.status !== 'approved') return;
+
+  const cid = churchId || 'default';
+  const db = getFirestore();
+  const messaging = getMessaging();
+
+  if (snapRef) {
+    const shouldSend = await claimJobCircleNotificationLease(
+      db,
+      snapRef,
+      'approvedNotificationClaimAt',
+      (freshData, nowMs) =>
+        freshData.status !== 'approved' ||
+        freshData.approvedNotificationSent === true ||
+        (typeof freshData.approvedNotificationClaimAt === 'number' &&
+          nowMs - freshData.approvedNotificationClaimAt < JOB_CIRCLE_CLAIM_TTL_MS)
+    );
+    if (!shouldSend) return;
+  } else if (data.approvedNotificationSent === true) {
+    return;
+  }
+
+  try {
+    const churchSnap = await db.collection('churches').doc(cid).get().catch(() => null);
+    const churchName = String(churchSnap?.data()?.name || 'Your Church').trim();
+    const oppTitle = data.title || 'Ministry Volunteer';
+    const categoryText = data.categoryName ? ` in ${data.categoryName}` : '';
+    const title = '💼 New Ministry Opportunity Open!';
+    const body = `${churchName} is inviting members to serve in "${oppTitle}"${categoryText}. Tap to view details and submit your calling!`;
+
+    const tokenSet = new Set<string>();
+    const addTokens = (docData: any) => {
+      if (!docData) return;
+      if (Array.isArray(docData.fcmTokens)) {
+        docData.fcmTokens.forEach((tk: any) => {
+          if (typeof tk === 'string' && tk.trim().length > 10) tokenSet.add(tk.trim());
+        });
+      }
+      if (typeof docData.fcmToken === 'string' && docData.fcmToken.trim().length > 10) {
+        tokenSet.add(docData.fcmToken.trim());
+      }
+    };
+
+    try {
+      const membersSnap = await db.collection('churches').doc(cid).collection('members').get();
+      membersSnap.forEach((mDoc) => addTokens(mDoc.data()));
+    } catch (_) {}
+
+    try {
+      const usersSnap = await db.collection('users').where('primaryChurchId', '==', cid).get();
+      usersSnap.forEach((uDoc) => addTokens(uDoc.data()));
+    } catch (_) {}
+
+    const memberTokens = Array.from(tokenSet);
+    const pushData: Record<string, string> = {
+      type: 'job_opportunity_new',
+      churchId: cid,
+      opportunityId,
+      targetTab: 'Job Circle',
+      screen: 'OpportunityDetailScreen',
+      click_action: 'FLUTTER_NOTIFICATION_CLICK',
+    };
+
+    let pushDelivered = false;
+    if (memberTokens.length > 0) {
+      const pushRes = await sendHighPriorityPush(messaging, memberTokens, title, body, pushData, 'church_alerts');
+      pushDelivered = pushRes.successCount > 0;
+    } else {
+      pushDelivered = await sendScopedTopicPush(messaging, `church_${cid}`, title, body, pushData, 'church_alerts');
+    }
+
+    await db
+      .collection('churches')
+      .doc(cid)
+      .collection('notifications')
+      .doc(`job_opp_${opportunityId}`)
+      .set(
+        {
+          type: 'job_opportunity_new',
+          churchId: cid,
+          title,
+          body,
+          content: body,
+          opportunityId,
+          opportunityTitle: oppTitle,
+          categoryName: data.categoryName || '',
+          referenceId: opportunityId,
+          referenceType: 'job_circle_opportunity',
+          createdAt: FieldValue.serverTimestamp(),
+          read: false,
+        },
+        { merge: true }
+      );
+
+    if (!pushDelivered) {
+      throw new Error(`[JobCircle] Opportunity FCM push failed for ${opportunityId}`);
+    }
+
+    if (snapRef) {
+      await snapRef.update({
+        approvedNotificationSent: true,
+        approvedNotificationSentAt: FieldValue.serverTimestamp(),
+        approvedNotificationClaimAt: FieldValue.delete(),
+      });
+    }
+  } catch (err) {
+    await releaseJobCircleNotificationLease(snapRef, ['approvedNotificationClaimAt']);
+    console.error('[JobCircle] Error broadcasting new opportunity push:', err);
+    throw err;
+  }
+}
+
+export const onJobApplicationCreated = onDocumentCreated(
+  { document: 'churches/{churchId}/job_circle_applications/{applicationId}', region: 'asia-south1' },
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+
+    const data = snap.data();
+    const churchId = event.params.churchId;
+    const applicationId = event.params.applicationId;
+    const db = getFirestore();
+    if (!(await isChurchActive(db, churchId))) return;
+    const messaging = getMessaging();
+
+    const shouldSend = await claimJobCircleNotificationLease(
+      db,
+      snap.ref,
+      'adminPushClaimAt',
+      (freshData, nowMs) =>
+        freshData.adminPushSent === true ||
+        (typeof freshData.adminPushClaimAt === 'number' &&
+          nowMs - freshData.adminPushClaimAt < JOB_CIRCLE_CLAIM_TTL_MS)
+    );
+    if (!shouldSend) return;
+
+    try {
+      const applicantName = data.memberName || 'A church member';
+      const roleTitle = data.opportunityTitle || 'Ministry Position';
+      const title = '💼 New Ministry Application!';
+      const body = `${applicantName} has applied for "${roleTitle}". Please review their calling and attached CV.`;
+
+      const { tokens: adminTokens, adminUids } = await resolveScopedChurchAdminTokens(db, churchId);
+      const pushData: Record<string, string> = {
+        type: 'job_application_admin',
+        churchId,
+        applicationId,
+        opportunityId: data.opportunityId || '',
+        targetTab: 'Job Circle',
+        screen: 'AdminRoot',
+        click_action: 'FLUTTER_NOTIFICATION_CLICK',
+      };
+
+      let pushDelivered = false;
+      if (adminTokens.length > 0) {
+        const pushRes = await sendHighPriorityPush(messaging, adminTokens, title, body, pushData, 'church_alerts');
+        pushDelivered = pushRes.successCount > 0;
+      } else if (adminUids.length === 0) {
+        pushDelivered = await sendScopedTopicPush(messaging, `church_${churchId}_admin`, title, body, pushData, 'church_alerts');
+      } else {
+        pushDelivered = true;
+      }
+
+      const inAppDelivered = await writeChurchAndMemberNotifications(
+        db,
+        churchId,
+        `job_admin_${applicationId}`,
+        {
+          type: 'job_application_admin',
+          targetRole: 'admin',
+          recipientRole: 'admin',
+          requiredAdminModule: 'job_circle',
+          targetTab: 'Job Circle',
+          screen: 'AdminRoot',
+          title,
+          body,
+          content: body,
+          memberName: applicantName,
+          applicationId,
+          opportunityId: data.opportunityId || '',
+          opportunityTitle: roleTitle,
+          applicantName,
+          referenceType: 'job_circle_application',
+          referenceId: applicationId,
+        },
+        adminUids
+      );
+
+      if (!pushDelivered || !inAppDelivered) {
+        throw new Error(`[JobCircle] Incomplete admin notification delivery for application ${applicationId}`);
+      }
+
+      await snap.ref.update({
+        adminPushSent: true,
+        adminPushSentAt: FieldValue.serverTimestamp(),
+        adminPushClaimAt: FieldValue.delete(),
+      });
+    } catch (err) {
+      await releaseJobCircleNotificationLease(snap.ref, ['adminPushClaimAt']);
+      console.error('[JobCircle] Error handling onJobApplicationCreated push:', err);
+      throw err;
+    }
+  }
+);
+
+export const onJobApplicationUpdated = onDocumentUpdated(
+  { document: 'churches/{churchId}/job_circle_applications/{applicationId}', region: 'asia-south1' },
+  async (event) => {
+    const change = event.data;
+    if (!change) return;
+
+    const before = change.before.data();
+    const after = change.after.data();
+    const churchId = event.params.churchId;
+    const applicationId = event.params.applicationId;
+    if (!before || !after) return;
+    if (before.status === after.status) return;
+
+    const status = String(after.status || '').trim();
+    if (!status || status === 'withdrawn' || status === 'submitted') return;
+    if (after.lastNotifiedStatus === status) return;
+
+    const db = getFirestore();
+    if (!(await isChurchActive(db, churchId))) return;
+    const messaging = getMessaging();
+
+    const memberId = after.memberId || '';
+    const roleTitle = after.opportunityTitle || 'Ministry Position';
+
+    let title = '💼 Ministry Application Update';
+    let body = `Your application for "${roleTitle}" has been updated to ${status.replace(/_/g, ' ').toUpperCase()}.`;
+
+    if (status === 'under_review') {
+      title = '🔍 Application Under Review';
+      body = `Your application for "${roleTitle}" is now prayerfully under review by church ministry leaders.`;
+    } else if (status === 'meeting_scheduled') {
+      title = '📅 Ministry Interview / Meeting Scheduled!';
+      const dateStr = after.meetingDate ? ` on ${after.meetingDate}` : '';
+      const timeStr = after.meetingTime ? ` at ${after.meetingTime}` : '';
+      const locStr = after.meetingLocation ? ` (${after.meetingLocation})` : '';
+      body = `A ministry interview has been scheduled for your application for "${roleTitle}"${dateStr}${timeStr}${locStr}. Tap to view full details.`;
+    } else if (status === 'selected') {
+      title = '🎉 Congratulations! You have been Selected!';
+      body = `Congratulations! You have been selected to serve in "${roleTitle}". Welcome to the ministry team!`;
+    } else if (status === 'shortlisted') {
+      title = '⭐ Application Shortlisted!';
+      body = `Your application for "${roleTitle}" has been shortlisted by church ministry leaders.`;
+    } else if (status === 'rejected') {
+      title = '📋 Ministry Application Update';
+      const reasonStr = after.adminNotes ? ` Note: ${after.adminNotes}` : '';
+      body = `Thank you for your heart to serve. Your application for "${roleTitle}" has not been selected at this time.${reasonStr}`;
+    }
+
+    const shouldSend = await claimJobCircleNotificationLease(
+      db,
+      change.after.ref,
+      'statusNotifyClaimAt',
+      (freshData, nowMs) =>
+        freshData.status !== status ||
+        freshData.lastNotifiedStatus === status ||
+        (freshData.statusNotifyClaimStatus === status &&
+          typeof freshData.statusNotifyClaimAt === 'number' &&
+          nowMs - freshData.statusNotifyClaimAt < JOB_CIRCLE_CLAIM_TTL_MS),
+      { statusNotifyClaimStatus: status }
+    );
+    if (!shouldSend) return;
+
+    try {
+      const tokens = await resolveVolunteerMemberTokens(
+        db,
+        churchId,
+        memberId,
+        after.memberPhone,
+        after.memberEmail,
+        after.memberName,
+        after.memberFcmToken || after.fcmToken
+      );
+
+      let pushDelivered = tokens.length === 0;
+      if (tokens.length > 0) {
+        const pushRes = await sendHighPriorityPush(
+          messaging,
+          tokens,
+          title,
+          body,
+          {
+            type: 'job_application_member',
+            churchId,
+            applicationId,
+            opportunityId: after.opportunityId || '',
+            status,
+            screen: after.opportunityId ? 'OpportunityDetailScreen' : 'JobCircle',
+            click_action: 'FLUTTER_NOTIFICATION_CLICK',
+          },
+          'church_alerts'
+        );
+        pushDelivered = pushRes.successCount > 0;
+      }
+
+      const inAppDelivered = await writeChurchAndMemberNotifications(
+        db,
+        churchId,
+        `job_status_${applicationId}_${status}`,
+        {
+          type: 'job_application_member',
+          recipientId: memberId,
+          recipientRole: 'member',
+          targetMemberId: memberId,
+          targetPhone: after.memberPhone || '',
+          title,
+          body,
+          content: body,
+          applicationId,
+          opportunityId: after.opportunityId || '',
+          opportunityTitle: roleTitle,
+          status,
+          referenceType: 'job_circle_application',
+          referenceId: applicationId,
+        },
+        memberId
+      );
+
+      if (!pushDelivered || !inAppDelivered) {
+        throw new Error(`[JobCircle] Incomplete member status delivery for ${applicationId} -> ${status}`);
+      }
+
+      await db.runTransaction(async (tx) => {
+        const fresh = await tx.get(change.after.ref);
+        if (!fresh.exists) return;
+        const freshData = fresh.data() || {};
+        const updatePayload: Record<string, any> = {};
+        if (freshData.status === status) {
+          updatePayload.lastNotifiedStatus = status;
+          updatePayload.lastNotifiedStatusAt = FieldValue.serverTimestamp();
+        }
+        if (freshData.statusNotifyClaimStatus === status) {
+          updatePayload.statusNotifyClaimStatus = FieldValue.delete();
+          updatePayload.statusNotifyClaimAt = FieldValue.delete();
+        }
+        if (Object.keys(updatePayload).length > 0) {
+          tx.update(change.after.ref, updatePayload);
+        }
+      });
+    } catch (err) {
+      await db
+        .runTransaction(async (tx) => {
+          const fresh = await tx.get(change.after.ref);
+          if (!fresh.exists) return;
+          const freshData = fresh.data() || {};
+          if (freshData.statusNotifyClaimStatus === status) {
+            tx.update(change.after.ref, {
+              statusNotifyClaimStatus: FieldValue.delete(),
+              statusNotifyClaimAt: FieldValue.delete(),
+            });
+          }
+        })
+        .catch(() => {});
+      console.error('[JobCircle] Error handling onJobApplicationUpdated push:', err);
+      throw err;
+    }
+  }
+);
+
+export const onJobOpportunityCreated = onDocumentCreated(
+  { document: 'churches/{churchId}/job_circle_opportunities/{opportunityId}', region: 'asia-south1' },
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+    const data = snap.data();
+    const churchId = event.params.churchId;
+    const opportunityId = event.params.opportunityId;
+    if (!(await isChurchActive(getFirestore(), churchId))) return;
+    if (data.status !== 'approved') return;
+    await handleJobOpportunityPublishedPush(data, churchId, opportunityId, snap.ref);
+  }
+);
+
+export const onJobOpportunityUpdated = onDocumentUpdated(
+  { document: 'churches/{churchId}/job_circle_opportunities/{opportunityId}', region: 'asia-south1' },
+  async (event) => {
+    const change = event.data;
+    if (!change) return;
+    const before = change.before.data();
+    const after = change.after.data();
+    const churchId = event.params.churchId;
+    const opportunityId = event.params.opportunityId;
+    if (!after) return;
+    if (!(await isChurchActive(getFirestore(), churchId))) return;
+    if (before?.status !== 'approved' && after.status === 'approved') {
+      await handleJobOpportunityPublishedPush(after, churchId, opportunityId, change.after.ref);
+    }
+  }
+);
+
+// ─────────────────────────────────────────────────────────────
+// 🧒 KIDS MINISTRY NOTIFICATIONS (Check-In, Check-Out, Absent, Safety)
+// ─────────────────────────────────────────────────────────────
+
+async function resolveKidsParentTargetsAndTokens(
+  db: FirebaseFirestore.Firestore,
+  churchId: string,
+  record: any
+): Promise<{
+  targetMemberId: string;
+  targetAccountId: string;
+  targetPhone: string;
+  tokens: string[];
+}> {
+  let targetMemberId = String(record?.parentMemberId || '').trim();
+  let targetAccountId = String(record?.familyId || '').trim();
+  let targetPhone = String(record?.parentPhone || '').trim();
+  const childDocId = String(record?.childDocId || '').trim();
+
+  if ((!targetMemberId && !targetAccountId && !targetPhone) && childDocId) {
+    try {
+      const childSnap = await db
+        .collection('churches')
+        .doc(churchId)
+        .collection('kids_children')
+        .doc(childDocId)
+        .get();
+      if (childSnap.exists) {
+        const cData = childSnap.data() || {};
+        targetMemberId = String(cData.parentMemberId || '').trim();
+        targetAccountId = String(cData.familyId || '').trim();
+        targetPhone = String(cData.parentPhone || '').trim();
+      }
+    } catch (_) {}
+  }
+
+  const tokenSet = new Set<string>();
+  const addTokens = (d: any) => {
+    if (!d) return;
+    if (typeof d.fcmToken === 'string' && d.fcmToken.trim().length > 10) {
+      tokenSet.add(d.fcmToken.trim());
+    }
+    if (Array.isArray(d.fcmTokens)) {
+      d.fcmTokens.forEach((tk: any) => {
+        if (typeof tk === 'string' && tk.trim().length > 10) tokenSet.add(tk.trim());
+      });
+    }
+  };
+
+  const targetDigits = targetPhone.replace(/\D/g, '').slice(-10);
+  const matchesParent = (docId: string, d: any): boolean => {
+    if (!d) return false;
+    if (targetMemberId && (docId === targetMemberId || d.id === targetMemberId || d.uid === targetMemberId)) {
+      return true;
+    }
+    if (targetAccountId && (d.accountId === targetAccountId || docId === targetAccountId)) {
+      return !d.isKidMember;
+    }
+    if (targetDigits.length >= 10) {
+      const mDigits = String(d.phone || d.mobile || d.MobilePhone || '').replace(/\D/g, '').slice(-10);
+      if (mDigits && mDigits === targetDigits) return true;
+    }
+    return false;
+  };
+
+  try {
+    const membersSnap = await db.collection('churches').doc(churchId).collection('members').get();
+    membersSnap.forEach((mDoc) => {
+      const d = mDoc.data();
+      if (matchesParent(mDoc.id, d)) addTokens(d);
+    });
+  } catch (_) {}
+
+  try {
+    const usersSnap = await db.collection('users').where('primaryChurchId', '==', churchId).get();
+    usersSnap.forEach((uDoc) => {
+      const u = uDoc.data();
+      if (u && matchesParent(uDoc.id, u)) addTokens(u);
+    });
+  } catch (_) {}
+
+  return {
+    targetMemberId,
+    targetAccountId,
+    targetPhone,
+    tokens: Array.from(tokenSet),
+  };
+}
+
+async function dispatchKidsAttendanceParentPush(params: {
+  churchId: string;
+  docId: string;
+  type: 'kids_check_in' | 'kids_check_out' | 'kids_absent';
+  title: string;
+  body: string;
+  record: any;
+}) {
+  const db = getFirestore();
+  const messaging = getMessaging();
+  const { churchId, docId, type, title, body, record } = params;
+
+  const targetInfo = await resolveKidsParentTargetsAndTokens(db, churchId, record);
+  if (!targetInfo.targetMemberId && !targetInfo.targetAccountId && !targetInfo.targetPhone) {
+    return;
+  }
+
+  await db
+    .collection('churches')
+    .doc(churchId)
+    .collection('notifications')
+    .doc(docId)
+    .set(
+      {
+        type,
+        churchId,
+        title,
+        body,
+        content: body,
+        targetMemberId: targetInfo.targetMemberId,
+        targetAccountId: targetInfo.targetAccountId,
+        targetPhone: targetInfo.targetPhone,
+        childDocId: String(record?.childDocId || ''),
+        childId: String(record?.childId || ''),
+        childName: String(record?.childName || ''),
+        programSessionId: String(record?.programSessionId || ''),
+        programTitle: String(record?.programTitle || ''),
+        screen: 'KidsMinistry',
+        initialCategory: 'attendance',
+        read: false,
+        createdAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+
+  if (targetInfo.tokens.length > 0) {
+    await sendHighPriorityPush(
+      messaging,
+      targetInfo.tokens,
+      title,
+      body,
+      {
+        type,
+        churchId,
+        childDocId: String(record?.childDocId || ''),
+        programSessionId: String(record?.programSessionId || ''),
+        initialCategory: 'attendance',
+        screen: 'KidsMinistry',
+        click_action: 'FLUTTER_NOTIFICATION_CLICK',
+      },
+      'church_alerts'
+    );
+  }
+}
+
+export const onKidsSessionCreated = onDocumentCreated(
+  { document: 'churches/{churchId}/kids_sessions/{sessionId}', region: 'asia-south1' },
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+    const data = snap.data() || {};
+    if (data.checkInPushSent === true || data.status !== 'active') return;
+
+    const churchId = event.params.churchId;
+    if (!(await isChurchActive(getFirestore(), churchId))) return;
+    const sessionId = event.params.sessionId;
+    const childName = data.childName || 'Your child';
+    const programTitle = data.programTitle || 'Sunday School';
+    const className = data.className || programTitle;
+    const pickupCode = data.pickupCode ? ` Pickup Code: ${data.pickupCode}.` : '';
+
+    try {
+      await snap.ref.update({ checkInPushSent: true, checkInPushSentAt: FieldValue.serverTimestamp() });
+      await dispatchKidsAttendanceParentPush({
+        churchId,
+        docId: `kids_in_${sessionId}`,
+        type: 'kids_check_in',
+        title: `Checked In: ${childName}`,
+        body: `${childName} safely checked into ${programTitle} (${className}).${pickupCode}`,
+        record: data,
+      });
+    } catch (err) {
+      console.error(`[KidsMinistry] Error sending check-in push for ${sessionId}:`, err);
+    }
+  }
+);
+
+export const onKidsSessionUpdated = onDocumentUpdated(
+  { document: 'churches/{churchId}/kids_sessions/{sessionId}', region: 'asia-south1' },
+  async (event) => {
+    const change = event.data;
+    if (!change) return;
+    const before = change.before.data() || {};
+    const after = change.after.data() || {};
+    if (before.status === 'checked_out' || after.status !== 'checked_out') return;
+    if (after.checkOutPushSent === true) return;
+
+    const churchId = event.params.churchId;
+    if (!(await isChurchActive(getFirestore(), churchId))) return;
+    const sessionId = event.params.sessionId;
+    const childName = after.childName || 'Your child';
+    const programTitle = after.programTitle || 'Sunday School';
+    const guardianName = after.checkedOutByName || 'an authorized guardian';
+
+    try {
+      await change.after.ref.update({ checkOutPushSent: true, checkOutPushSentAt: FieldValue.serverTimestamp() });
+      await dispatchKidsAttendanceParentPush({
+        churchId,
+        docId: `kids_out_${sessionId}`,
+        type: 'kids_check_out',
+        title: `Checked Out: ${childName}`,
+        body: `${childName} was safely checked out from ${programTitle} and handed over to ${guardianName}.`,
+        record: after,
+      });
+    } catch (err) {
+      console.error(`[KidsMinistry] Error sending check-out push for ${sessionId}:`, err);
+    }
+  }
+);
+
+export const onKidsAttendanceAbsentCreated = onDocumentCreated(
+  { document: 'churches/{churchId}/kids_attendance/{attendanceId}', region: 'asia-south1' },
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+    const data = snap.data() || {};
+    if (data.status !== 'absent' || data.absentPushSent === true) return;
+
+    const churchId = event.params.churchId;
+    const attendanceId = event.params.attendanceId;
+    const programSessionId = String(data.programSessionId || '').trim();
+    if (!programSessionId) return;
+
+    const db = getFirestore();
+    if (!(await isChurchActive(db, churchId))) return;
+
+    try {
+      const progSnap = await db
+        .collection('churches')
+        .doc(churchId)
+        .collection('kids_program_sessions')
+        .doc(programSessionId)
+        .get();
+      if (!progSnap.exists || progSnap.data()?.attendanceFinalized !== true) return;
+
+      await snap.ref.update({ absentPushSent: true, absentPushSentAt: FieldValue.serverTimestamp() });
+      const childName = data.childName || 'Your child';
+      const programTitle = data.programTitle || 'Sunday School';
+      const dateStr = data.sessionDate || '';
+
+      await dispatchKidsAttendanceParentPush({
+        churchId,
+        docId: `kids_absent_${programSessionId}_${data.childDocId || attendanceId}`,
+        type: 'kids_absent',
+        title: `Absent Notice: ${childName}`,
+        body: `${childName} was marked absent for ${programTitle}${dateStr ? ` (${dateStr})` : ''} after attendance was finalized.`,
+        record: data,
+      });
+    } catch (err) {
+      console.error(`[KidsMinistry] Error sending absent push for ${attendanceId}:`, err);
+    }
+  }
+);
+
+function buildKidsSafetySignature(record: Record<string, any> | undefined): string {
+  if (!record) return '';
+  return JSON.stringify({
+    consentPermissions: record.consentPermissions || null,
+    parentConsentStatus: record.parentConsentStatus || '',
+    parentConsentConfirmed: Boolean(record.parentConsentConfirmed),
+    guardians: Array.isArray(record.guardians) ? record.guardians : [],
+    medical: record.medical || null,
+    notes: String(record.notes || '').trim(),
+  });
+}
+
+export const onKidsChildSafetyUpdated = onDocumentUpdated(
+  { document: 'churches/{churchId}/kids_children/{childDocId}', region: 'asia-south1' },
+  async (event) => {
+    const change = event.data;
+    if (!change) return;
+
+    const before = change.before.data() || {};
+    const after = change.after.data() || {};
+    if (buildKidsSafetySignature(before) === buildKidsSafetySignature(after)) return;
+
+    const churchId = event.params.churchId;
+    const childDocId = event.params.childDocId;
+    const childName = String(after.fullName || after.firstName || 'Child').trim();
+    const updaterName = String(
+      after.consentPermissions?.updatedByName || after.parentName || 'Parent'
+    ).trim();
+
+    const db = getFirestore();
+    if (!(await isChurchActive(db, churchId))) return;
+    const messaging = getMessaging();
+
+    try {
+      const { adminUids, tokens: adminTokens } = await resolveScopedChurchAdminTokens(db, churchId);
+      const targetUidSet = new Set<string>(adminUids);
+      const targetPhoneSet = new Set<string>();
+      const tokenSet = new Set<string>(adminTokens);
+
+      const addDocTokens = (d: Record<string, any> | undefined) => {
+        if (!d) return;
+        if (typeof d.fcmToken === 'string' && d.fcmToken.trim().length > 10) tokenSet.add(d.fcmToken.trim());
+        if (Array.isArray(d.fcmTokens)) {
+          d.fcmTokens.forEach((t: any) => {
+            if (typeof t === 'string' && t.trim().length > 10) tokenSet.add(t.trim());
+          });
+        }
+      };
+
+      const [teachersSnap, membersSnap] = await Promise.all([
+        db.collection('churches').doc(churchId).collection('kids_teachers').get().catch(() => null),
+        db.collection('churches').doc(churchId).collection('members').get().catch(() => null),
+      ]);
+
+      const activeTeachers: Array<{ memberId: string; phone10: string; email: string }> = [];
+      teachersSnap?.docs?.forEach((tDoc) => {
+        const t = tDoc.data() || {};
+        if (t.status === 'on_leave' || t.isActive === false) return;
+        const phone10 = normalizeLast10(t.phone);
+        if (phone10) targetPhoneSet.add(phone10);
+        if (t.memberId) targetUidSet.add(String(t.memberId).trim());
+        activeTeachers.push({
+          memberId: String(t.memberId || '').trim(),
+          phone10,
+          email: String(t.email || '').trim().toLowerCase(),
+        });
+      });
+
+      if (activeTeachers.length > 0 && membersSnap) {
+        const teacherMemberUids: string[] = [];
+        membersSnap.docs.forEach((mDoc) => {
+          const m = mDoc.data() || {};
+          const mPhone10 = normalizeLast10(m.phone || m.mobile);
+          const mEmail = String(m.email || '').trim().toLowerCase();
+          const matched = activeTeachers.some((t) =>
+            (t.memberId && (mDoc.id === t.memberId || m.id === t.memberId || m.uid === t.memberId)) ||
+            (t.phone10 && mPhone10 && t.phone10 === mPhone10) ||
+            (t.email && mEmail && t.email === mEmail)
+          );
+          if (matched) {
+            targetUidSet.add(mDoc.id);
+            if (m.uid) targetUidSet.add(String(m.uid));
+            teacherMemberUids.push(mDoc.id);
+            addDocTokens(m);
+          }
+        });
+
+        await Promise.all(
+          Array.from(new Set(teacherMemberUids)).map(async (uid) => {
+            const uSnap = await db.collection('users').doc(uid).get().catch(() => null);
+            if (uSnap?.exists) addDocTokens(uSnap.data());
+          })
+        );
+      }
+
+      const targetUids = Array.from(targetUidSet);
+      const targetPhones = Array.from(targetPhoneSet);
+      const tokens = Array.from(tokenSet);
+      if (targetUids.length === 0 && targetPhones.length === 0) return;
+
+      const title = `🛡️ Safety & Consent Updated: ${childName}`;
+      const body = `${updaterName} updated safety instructions, emergency contacts, or consent permissions for ${childName}.`;
+      const docId = `kids_safety_${childDocId}_${Date.now()}`;
+
+      const payload = {
+        type: 'kids_safety_admin',
+        churchId,
+        targetRole: 'kids_ministry_staff',
+        requiredAdminModule: 'kids_ministry',
+        targetTab: 'Kids Ministry',
+        targetUids,
+        targetPhones,
+        childDocId,
+        childId: String(after.childId || ''),
+        childName,
+        parentName: updaterName,
+        screen: 'KidsMinistry',
+        initialCategory: 'consent',
+        title,
+        body,
+        content: body,
+        read: false,
+        createdAt: FieldValue.serverTimestamp(),
+      };
+
+      const writes: Promise<any>[] = [
+        db.collection('churches').doc(churchId).collection('notifications').doc(docId).set(payload, { merge: true }),
+      ];
+      for (const uid of targetUids) {
+        writes.push(
+          db.collection('churches').doc(churchId).collection('members').doc(uid).collection('notifications').doc(docId).set(payload, { merge: true })
+        );
+      }
+
+      const tasks: Promise<any>[] = [Promise.allSettled(writes)];
+      if (tokens.length > 0) {
+        tasks.push(
+          sendHighPriorityPush(
+            messaging,
+            tokens,
+            title,
+            body,
+            {
+              type: 'kids_safety_admin',
+              churchId,
+              childDocId,
+              requiredAdminModule: 'kids_ministry',
+              targetTab: 'Kids Ministry',
+              initialCategory: 'consent',
+              screen: 'KidsMinistry',
+              click_action: 'FLUTTER_NOTIFICATION_CLICK',
+            },
+            'church_alerts'
+          )
+        );
+      }
+
+      await Promise.allSettled(tasks);
+    } catch (err) {
+      console.error(`[KidsMinistry] Error dispatching safety update alert for ${childDocId}:`, err);
+    }
+  }
+);

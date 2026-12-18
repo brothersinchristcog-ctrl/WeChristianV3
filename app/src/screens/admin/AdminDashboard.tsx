@@ -105,7 +105,7 @@ const CATEGORIES = [
     title: 'Ministry & Outreach',
     icon: HeartHandshake,
     color: '#047857', // Deep Pastoral Emerald for fellowship, care, and service
-    keywords: ['Testimon', 'Care Cell', 'Volunteer']
+    keywords: ['Testimon', 'Care Cell', 'Volunteer', 'Kids', 'Job Circle', 'Matrimony']
   },
   {
     title: 'AI Ministry Tools',

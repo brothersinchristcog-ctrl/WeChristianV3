@@ -57,6 +57,7 @@ export const kn: TranslationSchema = {
     adminView: 'ಅಡ್ಮಿನ್ ವ್ಯೂ',
     memberView: 'ಸದಸ್ಯ ವ್ಯೂ',
     serviceRoster: 'ಸರ್ವೀಸ್ ರೋಸ್ಟರ್',
+    matrimony: 'We Christian\\nMatrimony',
   },
 
   auth: {

@@ -57,6 +57,7 @@ export const hi: TranslationSchema = {
     adminView: 'व्यवस्थापक दृश्य',
     memberView: 'सदस्य दृश्य',
     serviceRoster: 'सर्विस रोस्टर',
+    matrimony: 'We Christian\\nMatrimony',
   },
 
   auth: {

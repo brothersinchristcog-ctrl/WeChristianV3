@@ -57,6 +57,7 @@ export const mr: TranslationSchema = {
     adminView: 'अॅडमिन व्ह्यू',
     memberView: 'सदस्य व्ह्यू',
     serviceRoster: 'सर्व्हिस रोस्टर',
+    matrimony: 'We Christian\\nMatrimony',
   },
 
   auth: {

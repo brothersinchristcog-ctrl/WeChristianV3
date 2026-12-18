@@ -57,6 +57,7 @@ export const ml: TranslationSchema = {
     adminView: 'അഡ്മിൻ വ്യൂ',
     memberView: 'മെമ്പർ വ്യൂ',
     serviceRoster: 'സർവീസ് റോസ്റ്റർ',
+    matrimony: 'We Christian\\nMatrimony',
   },
 
   auth: {

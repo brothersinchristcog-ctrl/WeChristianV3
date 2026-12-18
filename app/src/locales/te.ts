@@ -57,6 +57,7 @@ export const te: TranslationSchema = {
     adminView: 'అడ్మిన్ వ్యూ',
     memberView: 'సభ్యుల వ్యూ',
     serviceRoster: 'సర్వీస్ రోస్టర్',
+    matrimony: 'We Christian\\nMatrimony',
   },
 
   auth: {

@@ -18,14 +18,17 @@ import {
   Hash,
 } from 'lucide-react-native';
 import { BibleService, BIBLE_BOOKS, CHAPTER_COUNTS } from '../../../services/BibleService';
+import { useAdminTheme, createAdminThemedStyles } from '../../../utils/adminThemeHelper';
 
 export interface BiblePickerResult {
   book: string;
+  bookTe?: string;
   bookIndex: number;
   chapter: number;
   verse?: number | string;
   chapterRange?: string;
   referenceString: string;
+  referenceStringTelugu?: string;
 }
 
 export interface BibleScopeResult {
@@ -54,6 +57,7 @@ export default function BibleReferencePickerModal({
   onSelectReference,
   onSelectScope,
 }: Props) {
+  const { isDark, colors: adminColors, screenBg, cardSurface, secondarySurface, primaryText, secondaryText, borderColor: adminBorderColor, appFontFamily, barStyle, scaleFont } = useAdminTheme();
   // Step: 1 = Book, 2 = Chapter, 3 = Verse (only for 'reference' mode)
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [chapterMode, setChapterMode] = useState<'multiple' | 'single'>('multiple');
@@ -160,12 +164,19 @@ export default function BibleReferencePickerModal({
     if (!currentBook) return;
     const vStr = String(vNum).trim();
     const ref = vStr ? `${currentBook.nameEn} ${selectedChapter}:${vStr}` : `${currentBook.nameEn} ${selectedChapter}`;
+    const refTe = currentBook.nameTe
+      ? vStr
+        ? `${currentBook.nameTe} ${selectedChapter}:${vStr}`
+        : `${currentBook.nameTe} ${selectedChapter}`
+      : ref;
     onSelectReference?.({
       book: currentBook.nameEn,
+      bookTe: currentBook.nameTe,
       bookIndex: currentBook.index,
       chapter: selectedChapter,
       verse: vNum,
       referenceString: ref,
+      referenceStringTelugu: refTe,
     });
     handleClose();
   };
@@ -176,12 +187,19 @@ export default function BibleReferencePickerModal({
     const sCh = wholeBook ? 1 : Math.min(startChapter, endChapter);
     const eCh = wholeBook ? maxChapters : Math.max(startChapter, endChapter);
     const ref = sCh === eCh ? `${currentBook.nameEn} ${sCh}` : `${currentBook.nameEn} ${sCh}-${eCh}`;
+    const refTe = currentBook.nameTe
+      ? sCh === eCh
+        ? `${currentBook.nameTe} ${sCh}`
+        : `${currentBook.nameTe} ${sCh}-${eCh}`
+      : ref;
     onSelectReference?.({
       book: currentBook.nameEn,
+      bookTe: currentBook.nameTe,
       bookIndex: currentBook.index,
       chapter: sCh,
       chapterRange: `${sCh}-${eCh}`,
       referenceString: ref,
+      referenceStringTelugu: refTe,
     });
     handleClose();
   };
@@ -189,11 +207,15 @@ export default function BibleReferencePickerModal({
   // Finalize Whole Single Chapter Reference without needing verse
   const handleConfirmSingleChapterOnly = (ch: number) => {
     if (!currentBook) return;
+    const ref = `${currentBook.nameEn} ${ch}`;
+    const refTe = currentBook.nameTe ? `${currentBook.nameTe} ${ch}` : ref;
     onSelectReference?.({
       book: currentBook.nameEn,
+      bookTe: currentBook.nameTe,
       bookIndex: currentBook.index,
       chapter: ch,
-      referenceString: `${currentBook.nameEn} ${ch}`,
+      referenceString: ref,
+      referenceStringTelugu: refTe,
     });
     handleClose();
   };
@@ -618,7 +640,7 @@ export default function BibleReferencePickerModal({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAdminThemedStyles(StyleSheet.create({
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.65)',
@@ -983,4 +1005,4 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-});
+}));

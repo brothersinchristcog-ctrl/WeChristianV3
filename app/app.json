@@ -4,7 +4,7 @@
     "slug": "we-christian",
     "scheme": "wechristian",
     "version": "1.0.6",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/logo.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
@@ -83,6 +83,19 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow We Christian to access your camera for Kids Ministry check-in kiosks and photos."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow We Christian to access your photos to upload images.",
+          "cameraPermission": "Allow We Christian to access your camera to capture photos."
+        }
+      ],
+      [
         "expo-media-library",
         {
           "saveOnly": true
@@ -102,6 +115,12 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Allow We Christian to access your location to verify attendance at the church."
+        }
+      ],
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT_UP"
         }
       ]
     ],

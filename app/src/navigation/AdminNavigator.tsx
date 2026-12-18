@@ -42,7 +42,8 @@ import {
   Wand2,
   Image as ImageIcon,
   Award,
-  Droplets
+  Droplets,
+  Baby
 } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import { useChurch } from '../context/ChurchContext';
@@ -91,6 +92,9 @@ import AdminBaptism from '../screens/admin/AdminBaptism';
 import AdminCareCellsHub from '../screens/admin/care_cells/AdminCareCellsHub';
 import AdminTestimonies from '../screens/admin/AdminTestimonies';
 import AdminVolunteerManagement from '../screens/admin/AdminVolunteerManagement';
+import AdminKidsMinistryHub from '../screens/admin/kids_ministry/AdminKidsHub';
+import AdminJobCircleDashboard from '../screens/admin/job_circle/AdminJobCircleDashboard';
+import AdminMatrimonyScreen from '../screens/admin/AdminMatrimonyScreen';
 import CareCellService from '../services/CareCellService';
 import { firestore } from '../services/firebaseConfig';
 
@@ -181,7 +185,11 @@ export default function AdminNavigator({ navigation, route }: any) {
 
   useEffect(() => {
     if (route?.params?.targetTab) {
-      const idx = tabs.findIndex(t => t.name === route.params.targetTab);
+      const normalizedTarget =
+        route.params.targetTab === 'Rhema Matrimony'
+          ? 'We Christian Matrimony'
+          : route.params.targetTab;
+      const idx = tabs.findIndex(t => t.name === normalizedTarget);
       if (idx !== -1 && idx !== activeTab) {
         setTimeout(() => {
           setTabHistory(prev => [...prev, activeTab]);
@@ -286,6 +294,9 @@ export default function AdminNavigator({ navigation, route }: any) {
     ...(isSuperAdminUser || hasCareCellAccess ? [{ name: 'Care Cells', icon: HeartHandshake, component: AdminCareCellsHub }] : []),
     { name: 'Service Roster', icon: ClipboardCheck, component: AdminServicePlanner },
     { name: 'Volunteer Management', icon: HeartHandshake, component: AdminVolunteerManagement },
+    { name: 'Kids Ministry', icon: Baby, component: AdminKidsMinistryHub },
+    { name: 'Job Circle', icon: Briefcase, component: AdminJobCircleDashboard },
+    { name: 'We Christian Matrimony', icon: HeartHandshake, component: AdminMatrimonyScreen },
     { name: 'Members', icon: Users, component: AdminMembers },
     { name: 'Baptism', icon: Droplets, component: AdminBaptism },
     { name: 'Celebrations', icon: Gift, component: AdminCelebrations },
