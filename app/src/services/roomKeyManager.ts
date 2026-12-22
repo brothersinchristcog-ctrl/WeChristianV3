@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import nativeAuth from '@react-native-firebase/auth';
 import firestore from '@react-native-firebase/firestore';
-import { get, ref, set, update, type Database } from 'firebase/database';
+import { get, getDatabase, ref, set, update, type Database } from 'firebase/database';
 import { RHEMA_ROOT_COLLECTION } from '../constants/ChurchConfig';
 import { ACTIVE_E2EE_UID_STORAGE_KEY, e2eeService } from './e2eeService';
+import { webApp } from './firebaseWebConfig';
 
 export type RoomScope = 'church' | 'matrimony' | 'celebrations';
 
@@ -639,8 +640,7 @@ class RoomKeyManager {
         null;
 
       if (!aesBytes) {
-        const { getChatRtdb } = require('../modules/church_chat/services/rtdbClient');
-        const rtdb = getChatRtdb();
+        const rtdb = getDatabase(webApp, 'https://wechristian-67f07-default-rtdb.firebaseio.com');
         const ctx: RtdbRoomContext = { scope: 'church', rtdb, churchId, roomId };
         const decryptPromise = this.decryptString(ctx, uid, cipherText);
         const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500));
