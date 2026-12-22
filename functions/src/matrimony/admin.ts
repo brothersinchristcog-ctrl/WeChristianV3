@@ -418,7 +418,7 @@ export const getMatrimonyAdminDashboard = onCall({ invoker: 'public' }, async (r
  * Lists matrimony profiles filtered by status ('pending', 'approved', 'rejected', 'inactive', 'reported', 'draft', or 'all') + counts.
  */
 export const getMatrimonyPendingProfiles = onCall(
-  { invoker: 'public', cpu: 1, memory: '512MiB', concurrency: 20, maxInstances: 10 },
+  { invoker: 'public', cpu: 'gcf_gen1', memory: '512MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
   const adminCtx = await requireMatrimonyAdminContext(request);
   const statusFilter = optionalString(request.data?.status, 40) || 'pending';
@@ -1030,7 +1030,7 @@ export const removeMatrimonyProfileForAbuse = onCall(
  * WITHOUT restricting them, so they can set up a fresh profile and go through approval again.
  */
 export const deleteMatrimonyProfile = onCall(
-  { invoker: 'public', cpu: 1, memory: '512MiB', concurrency: 10, maxInstances: 10 },
+  { invoker: 'public', cpu: 'gcf_gen1', memory: '512MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
   const adminCtx = await requireMatrimonyAdminContext(request);
   const adminUid = adminCtx.uid;

@@ -1730,7 +1730,7 @@ async function getPlanVisibilityPriorityMap(
  * Returns real verified opposite-gender matches scored by Partner Preferences, Age, & Hobbies/Interests.
  */
 export const getMatrimonyMatches = onCall(
-  { invoker: 'public', cpu: 1, memory: '512MiB', concurrency: 20, maxInstances: 20 },
+  { invoker: 'public', cpu: 'gcf_gen1', memory: '512MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
   const uid = requireAuthUid(request);
   const db = getFirestore();
@@ -2356,7 +2356,7 @@ export const getMatrimonyMatches = onCall(
  * entitlements, unread notification count, and all 4 Home preview strips in one Firestore pass.
  */
 export const getMatrimonyHomeSummary = onCall(
-  { invoker: 'public', cpu: 1, memory: '512MiB', concurrency: 20, maxInstances: 20 },
+  { invoker: 'public', cpu: 'gcf_gen1', memory: '512MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
     const uid = requireAuthUid(request);
     const db = getFirestore();
@@ -2947,7 +2947,7 @@ export const dismissMatrimonyMatch = onCall({ invoker: 'public' }, async (reques
  * 3b. restoreMatrimonyMatches (Undo / Unignore / Unblock)
  */
 export const restoreMatrimonyMatches = onCall(
-  { invoker: 'public', cpu: 1, memory: '256MiB', concurrency: 20, maxInstances: 10 },
+  { invoker: 'public', cpu: 'gcf_gen1', memory: '256MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
   const uid = requireAuthUid(request);
   const targetUid = optionalString(request.data?.targetUid, 128);
@@ -3015,7 +3015,7 @@ export const restoreMatrimonyMatches = onCall(
  * Returns ignored ('dont_show') or blocked ('blocked') profiles with basic summary for Account Settings.
  */
 export const getMatrimonyHiddenProfiles = onCall(
-  { invoker: 'public', cpu: 1, memory: '256MiB', concurrency: 20, maxInstances: 10 },
+  { invoker: 'public', cpu: 'gcf_gen1', memory: '256MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
   const uid = requireAuthUid(request);
   const rawType = optionalString(request.data?.type, 20);
@@ -4151,7 +4151,7 @@ export const requestMatrimonyPhotoAccess = onCall(
  * Lists incoming photo access requests received by the signed-in member.
  */
 export const getMatrimonyPhotoRequests = onCall(
-  { invoker: 'public', cpu: 1, memory: '512MiB', concurrency: 10, maxInstances: 10 },
+  { invoker: 'public', cpu: 'gcf_gen1', memory: '512MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
     const uid = requireAuthUid(request);
     const db = getFirestore();
@@ -4318,7 +4318,7 @@ export const getMatrimonyPhotoRequests = onCall(
  * Approves or declines a member's request to view your protected photos.
  */
 export const respondMatrimonyPhotoRequest = onCall(
-  { invoker: 'public', cpu: 1, memory: '512MiB', concurrency: 10, maxInstances: 10 },
+  { invoker: 'public', cpu: 'gcf_gen1', memory: '512MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
     const uid = requireAuthUid(request);
     const requesterUid = assertNonEmptyString(request.data?.requesterUid, 'requesterUid', 128);
@@ -4423,7 +4423,7 @@ export const respondMatrimonyPhotoRequest = onCall(
  * enriched with viewer-safe sender metadata and hydrated match cards.
  */
 export const getMatrimonyNotificationsFeed = onCall(
-  { invoker: 'public', cpu: 1, memory: '512MiB', concurrency: 20, maxInstances: 20 },
+  { invoker: 'public', cpu: 'gcf_gen1', memory: '512MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
     const uid = requireAuthUid(request);
     const db = getFirestore();
@@ -4871,7 +4871,7 @@ export const getMatrimonyCandidatePhotos = onCall(
  * using the warm approved catalog with full privacy, block, and compatibility evaluation.
  */
 export const searchMatrimonyById = onCall(
-  { invoker: 'public', cpu: 1, memory: '256MiB', concurrency: 20, maxInstances: 10 },
+  { invoker: 'public', cpu: 'gcf_gen1', memory: '256MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
     const uid = requireAuthUid(request);
     const rawCode = assertNonEmptyString(request.data?.profileCode, 'profileCode', 40);

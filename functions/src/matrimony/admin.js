@@ -313,7 +313,7 @@ export const getMatrimonyAdminDashboard = onCall({ invoker: 'public' }, async (r
  * 2. getMatrimonyPendingProfiles
  * Lists matrimony profiles filtered by status ('pending', 'approved', 'rejected', 'inactive', 'reported', 'draft', or 'all') + counts.
  */
-export const getMatrimonyPendingProfiles = onCall({ invoker: 'public', cpu: 1, memory: '512MiB', concurrency: 20, maxInstances: 10 }, async (request) => {
+export const getMatrimonyPendingProfiles = onCall({ invoker: 'public', cpu: 'gcf_gen1', memory: '512MiB', concurrency: 1, maxInstances: 5 }, async (request) => {
     const adminCtx = await requireMatrimonyAdminContext(request);
     const statusFilter = optionalString(request.data?.status, 40) || 'pending';
     const searchTerm = (optionalString(request.data?.search, 120) || '').trim().toLowerCase();
@@ -786,7 +786,7 @@ export const removeMatrimonyProfileForAbuse = onCall({ invoker: 'public', cpu: '
  * Deletes a member's Matrimony profile, subcollections, and photos in Firebase
  * WITHOUT restricting them, so they can set up a fresh profile and go through approval again.
  */
-export const deleteMatrimonyProfile = onCall({ invoker: 'public', cpu: 1, memory: '512MiB', concurrency: 10, maxInstances: 10 }, async (request) => {
+export const deleteMatrimonyProfile = onCall({ invoker: 'public', cpu: 'gcf_gen1', memory: '512MiB', concurrency: 1, maxInstances: 5 }, async (request) => {
     const adminCtx = await requireMatrimonyAdminContext(request);
     const adminUid = adminCtx.uid;
     const targetUid = assertNonEmptyString(request.data?.targetUid, 'targetUid', 128);

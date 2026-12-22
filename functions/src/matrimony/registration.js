@@ -323,7 +323,7 @@ export const startMatrimonyRegistration = onCall({ invoker: 'public' }, async (r
  * 2. saveMatrimonyDraft
  * Saves a specific section ('consent' | 'details' | 'preferences' | 'photos') safely.
  */
-export const saveMatrimonyDraft = onCall({ invoker: 'public', cpu: 1, memory: '512MiB', concurrency: 20 }, async (request) => {
+export const saveMatrimonyDraft = onCall({ invoker: 'public', cpu: 'gcf_gen1', memory: '512MiB', concurrency: 1, maxInstances: 5 }, async (request) => {
     const uid = requireAuthUid(request);
     const section = validateDraftSection(request.data?.section);
     const data = (request.data?.data && typeof request.data.data === 'object') ? request.data.data : {};
@@ -1372,7 +1372,7 @@ export const deleteMyMatrimonyAccount = onCall({ invoker: 'public' }, async (req
  * 4. getMatrimonyStatus
  * Returns current approval, verification, and signed photo URLs for the signed-in member.
  */
-export const getMatrimonyStatus = onCall({ invoker: 'public', cpu: 1, memory: '256MiB', concurrency: 40, maxInstances: 10 }, async (request) => {
+export const getMatrimonyStatus = onCall({ invoker: 'public', cpu: 'gcf_gen1', memory: '256MiB', concurrency: 1, maxInstances: 5 }, async (request) => {
     const uid = requireAuthUid(request);
     const db = getFirestore();
     await assertMatrimonyNotBanned(db, uid);
@@ -1612,7 +1612,7 @@ async function validateMatrimonyPhotoWithAI(params) {
  * Validates photo with Anthropic Vision (rejecting animals, objects, blurry/group primary shots, and clear gender mismatches)
  * and uploads to the dedicated private matrimony bucket.
  */
-export const uploadMatrimonyPhoto = onCall({ invoker: 'public', cpu: 1, timeoutSeconds: 60, memory: '512MiB', concurrency: 20 }, async (request) => {
+export const uploadMatrimonyPhoto = onCall({ invoker: 'public', cpu: 'gcf_gen1', timeoutSeconds: 60, memory: '512MiB', concurrency: 1, maxInstances: 5 }, async (request) => {
     const uid = requireAuthUid(request);
     const rawBase64 = request.data?.base64;
     const mimeTypeRaw = request.data?.mimeType;

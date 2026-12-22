@@ -387,7 +387,7 @@ export const startMatrimonyRegistration = onCall({ invoker: 'public' }, async (r
  * Saves a specific section ('consent' | 'details' | 'preferences' | 'photos') safely.
  */
 export const saveMatrimonyDraft = onCall(
-  { invoker: 'public', cpu: 1, memory: '512MiB', concurrency: 20 },
+  { invoker: 'public', cpu: 'gcf_gen1', memory: '512MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
   const uid = requireAuthUid(request);
   const section = validateDraftSection(request.data?.section);
@@ -1649,7 +1649,7 @@ export const deleteMyMatrimonyAccount = onCall({ invoker: 'public' }, async (req
  * Returns current approval, verification, and signed photo URLs for the signed-in member.
  */
 export const getMatrimonyStatus = onCall(
-  { invoker: 'public', cpu: 1, memory: '256MiB', concurrency: 40, maxInstances: 10 },
+  { invoker: 'public', cpu: 'gcf_gen1', memory: '256MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
   const uid = requireAuthUid(request);
   const db = getFirestore();
@@ -1985,7 +1985,7 @@ async function validateMatrimonyPhotoWithAI(params: {
  * and uploads to the dedicated private matrimony bucket.
  */
 export const uploadMatrimonyPhoto = onCall(
-  { invoker: 'public', cpu: 1, timeoutSeconds: 60, memory: '512MiB', concurrency: 20 },
+  { invoker: 'public', cpu: 'gcf_gen1', timeoutSeconds: 60, memory: '512MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
     const uid = requireAuthUid(request);
     const rawBase64 = request.data?.base64;

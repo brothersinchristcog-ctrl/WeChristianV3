@@ -55,7 +55,7 @@ function parsePlanId(raw: unknown): string {
  * Returns active Silver / Gold / Platinum plans from matrimony_plans (auto-seeding defaults if empty).
  */
 export const getMatrimonyPlans = onCall(
-  { invoker: 'public', cpu: 1, memory: '256MiB', concurrency: 40, maxInstances: 10 },
+  { invoker: 'public', cpu: 'gcf_gen1', memory: '256MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
   requireAuthUid(request);
   const db = getFirestore();
@@ -68,7 +68,7 @@ export const getMatrimonyPlans = onCall(
  * Returns active membership tier, usage counters, and remaining monthly interest / contact / shortlist quotas.
  */
 export const getMemberEntitlements = onCall(
-  { invoker: 'public', cpu: 1, memory: '256MiB', concurrency: 40, maxInstances: 10 },
+  { invoker: 'public', cpu: 'gcf_gen1', memory: '256MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
   const uid = requireAuthUid(request);
   const db = getFirestore();
@@ -81,7 +81,7 @@ export const getMemberEntitlements = onCall(
  * Creates a server-priced Razorpay order using the authoritative plan price from matrimony_plans.
  */
 export const createMatrimonyUpgradeOrder = onCall(
-  { invoker: 'public', cpu: 1, memory: '256MiB', concurrency: 40, maxInstances: 10 },
+  { invoker: 'public', cpu: 'gcf_gen1', memory: '256MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
     const uid = requireAuthUid(request);
     const planId = parsePlanId(request.data?.plan || request.data?.planId);
@@ -136,7 +136,7 @@ export const createMatrimonyUpgradeOrder = onCall(
  * Verifies Razorpay HMAC signature, prevents duplicate replay, and activates subscription + entitlements + usage cycle.
  */
 export const verifyMatrimonyUpgradePayment = onCall(
-  { invoker: 'public', cpu: 1, memory: '256MiB', concurrency: 40, maxInstances: 10 },
+  { invoker: 'public', cpu: 'gcf_gen1', memory: '256MiB', concurrency: 1, maxInstances: 5 },
   async (request) => {
     const uid = requireAuthUid(request);
     const planId = parsePlanId(request.data?.plan || request.data?.planId);
