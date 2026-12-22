@@ -68,7 +68,6 @@ import {
   Baby,
   Briefcase,
   HeartHandshake,
-  User
 } from 'lucide-react-native';
 import ViewShot from 'react-native-view-shot';
 import * as MediaLibrary from 'expo-media-library';
@@ -1845,9 +1844,6 @@ export default function HomeScreen() {
             <TouchableOpacity style={styles.actionIconButton} onPress={() => navigation.navigate('Updates')}>
               <Bell color="#fff" size={22} />
               <View style={styles.notifBadge} />
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.actionIconButton, { marginLeft: 8 }]} onPress={() => handleGuestProtectedNavigation('Profile')}>
-              <User color="#fff" size={20} />
             </TouchableOpacity>
           </View>
         </View>
