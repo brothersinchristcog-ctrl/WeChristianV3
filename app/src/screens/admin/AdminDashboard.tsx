@@ -80,6 +80,9 @@ const CARD_BACKGROUNDS: Record<string, any> = {
   'Care Cell': require('../../../assets/admin_cards/care_cells.jpg'),
   'Volunteer Management': require('../../../assets/admin_cards/volunteer_management.jpg'),
   'Volunteers': require('../../../assets/admin_cards/volunteer_management.jpg'),
+  'Kids Ministry': require('../../../assets/rhema_kids_welcome_girl.png'),
+  'Job Circle': require('../../../assets/admin_cards/volunteer_management.jpg'),
+  'We Christian Matrimony': require('../../../assets/matrimony_splash.jpg'),
 };
 
 const CATEGORIES = [
