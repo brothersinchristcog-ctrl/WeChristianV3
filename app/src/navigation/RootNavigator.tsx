@@ -202,7 +202,7 @@ const MatrimonyCoupleHeartIcon = ({ size = 18, color = '#FFFFFF' }: { size?: num
     { key: 'Promise',    navKey: 'nav.promise',    defaultLabel: 'Promise',    Icon: BookOpen,      bg: '#0F766E', fg: '#0F766E' },
     { key: 'Sermons',    navKey: 'nav.sermons',    defaultLabel: 'Sermons',    Icon: Mic,           bg: '#D8632E', fg: '#D8632E' },
     { key: 'Prayer',     navKey: 'nav.prayer',     defaultLabel: 'Prayer',     Icon: Heart,         bg: '#0284C7', fg: '#0284C7' },
-    { key: 'Matrimony',  navKey: 'nav.matrimony',  defaultLabel: 'We Christian\nMatrimony', Icon: HeartHandshake, bg: '#EA580C', fg: '#EA580C' },
+    { key: 'Profile',    navKey: 'nav.profile',    defaultLabel: 'Profile',    Icon: User,          bg: '#4F46E5', fg: '#4F46E5' },
   ] as const;
 
   const getTabConfig = (routeName: string, useDailyVerse: boolean = false, t?: (k: string) => string) => {
@@ -303,36 +303,6 @@ const MatrimonyCoupleHeartIcon = ({ size = 18, color = '#FFFFFF' }: { size?: num
               }
             }
           };
-
-            if (config.key === 'Matrimony') {
-              return (
-                <TouchableOpacity
-                  key={index}
-                  accessibilityRole="button"
-                  accessibilityState={isFocused ? { selected: true } : {}}
-                  accessibilityLabel={options.tabBarAccessibilityLabel}
-                  testID={options.tabBarTestID}
-                  onPress={onPress}
-                  style={styles.pillMatrimonySlot}
-                  activeOpacity={0.85}
-                >
-                  <View style={styles.pillMatrimonyCard}>
-                    <MatrimonySlantedCardBg />
-                    <View style={styles.matrimonyCornerIconWrap}>
-                      <MatrimonyCoupleHeartIcon size={17} color="#FFFFFF" />
-                    </View>
-                    <Text
-                      style={styles.matrimonyCardLabel}
-                      numberOfLines={2}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.72}
-                    >
-                      {'We Christian\nMatrimony'}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            }
 
             return (
               <TouchableOpacity
@@ -627,17 +597,9 @@ function TabNavigator() {
         listeners={{ tabPress: handleFeatureInteraction }}
       />
       <Tab.Screen
-        name="Matrimony"
-        component={MatrimonyNavigator}
-        listeners={{
-          tabPress: (e: any) => {
-            handleFeatureInteraction(e);
-            if (!e.defaultPrevented) {
-              e.preventDefault();
-              navigation.navigate('Matrimony');
-            }
-          },
-        }}
+        name="Profile"
+        component={ProfileScreen}
+        listeners={{ tabPress: handleFeatureInteraction }}
       />
     </Tab.Navigator>
 
