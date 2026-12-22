@@ -83,11 +83,11 @@ const KIDS_CATEGORY_ICONS = {
   quizzes: require('../../../assets/kids_cat_quizzes.png'),
   lessons: require('../../../assets/kids_cat_lessons.png'),
   songs: require('../../../assets/kids_cat_songs.png'),
-  attendance: require('../../../assets/3d_attendance.png'),
-  safety: require('../../../assets/3d_members_family.png'),
-  classroom: require('../../../assets/3d_sermon_notes.png'),
-  history: require('../../../assets/3d_events.png'),
-  enroll: require('../../../assets/3d_members.png'),
+  attendance: require('../../../assets/admin_cards/attendance.png'),
+  safety: require('../../../assets/gallery_3d_family.png'),
+  classroom: require('../../../assets/admin_cards/sermons.png'),
+  history: require('../../../assets/admin_cards/events.png'),
+  enroll: require('../../../assets/admin_cards/members.png'),
 };
 
 const KIDS_BIBLE_QUOTES = [
