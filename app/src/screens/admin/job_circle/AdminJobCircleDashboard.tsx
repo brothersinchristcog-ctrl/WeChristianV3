@@ -150,12 +150,12 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
 
   const {
     isDark,
-    screenBg,
-    cardSurface,
     primaryText,
     secondaryText,
     borderColor: adminBorderColor,
   } = useAdminTheme();
+  const screenBg = isDark ? '#000000' : '#EDE8DC';
+  const cardSurface = isDark ? '#18181B' : '#FFFFFF';
 
   const churchId = activeChurch?.id || 'rhema';
   const jobCircleCacheKey = useMemo(
@@ -584,7 +584,7 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
   });
 
   return (
-    <View style={[styles.container, { backgroundColor: isDark ? screenBg : '#EDE8DC' }]}>
+    <View style={[styles.container, { backgroundColor: screenBg }]}>
       <StatusBar barStyle="light-content" />
       {/* ── 1. HERO SECTION (Standardized Navy Hero matching other Admin tabs) ── */}
       <View style={styles.hero}>
