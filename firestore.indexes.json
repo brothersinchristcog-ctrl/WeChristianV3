@@ -13,8 +13,10 @@
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "churchId", "order": "ASCENDING" },
-        { "fieldPath": "profileStatus", "order": "ASCENDING" }
-      ]
+        { "fieldPath": "profileStatus", "order": "ASCENDING" },
+        { "fieldPath": "__name__", "order": "ASCENDING" }
+      ],
+      "density": "SPARSE_ALL"
     },
     {
       "collectionGroup": "matrimony_profiles",
