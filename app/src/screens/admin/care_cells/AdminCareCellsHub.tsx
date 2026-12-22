@@ -324,6 +324,7 @@ export default function AdminCareCellsHub() {
       {/* Create / Edit Care Cell Modal */}
       <CareCellFormModal
         visible={createCellModalVisible}
+        churchId={activeChurch?.id}
         cellToEdit={editingCell}
         onClose={() => {
           setCreateCellModalVisible(false);
@@ -335,6 +336,7 @@ export default function AdminCareCellsHub() {
       {/* Create / Edit Meeting Modal */}
       <MeetingFormModal
         visible={createMeetingModalVisible}
+        churchId={activeChurch?.id}
         cells={cells}
         defaultCellId={selectedCellId}
         meetingToEdit={editingMeeting}

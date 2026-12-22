@@ -18,6 +18,7 @@ import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import FirestoreService from '../../../../services/FirestoreService';
 import CareCellService, { isMemberInLocation } from '../../../../services/CareCellService';
 import { useAuth } from '../../../../context/AuthContext';
+import { useChurch } from '../../../../context/ChurchContext';
 import { useAdminTheme, createAdminThemedStyles } from '../careCellTheme';
 import MemberLookupModal from './MemberLookupModal';
 import { CareCell, CareCellStatus } from '../../../../types/CareCellTypes';
@@ -30,6 +31,7 @@ interface CareCellFormModalProps {
   onClose: () => void;
   onSaved: () => void;
   cellToEdit?: CareCell | null;
+  churchId?: string;
 }
 
 export default function CareCellFormModal({
@@ -37,7 +39,9 @@ export default function CareCellFormModal({
   onClose,
   onSaved,
   cellToEdit,
+  churchId: propChurchId,
 }: CareCellFormModalProps) {
+  const { activeChurch } = useChurch();
   const { isDark, primaryText, secondaryText, cardSurface, secondarySurface, borderColor } = useAdminTheme();
   const primaryBtnBg = isDark ? '#FFFFFF' : '#0F172A';
   const primaryBtnText = isDark ? '#000000' : '#FFFFFF';
@@ -114,7 +118,7 @@ export default function CareCellFormModal({
     if (!cellToEdit) return;
     try {
       setSaving(true);
-      const churchId = await CareCellService.getChurchId();
+      const churchId = propChurchId || activeChurch?.id || cellToEdit.churchId || (await CareCellService.getChurchId());
       await CareCellService.deleteCareCell(churchId, cellToEdit.id);
       setDeletedSummaryInModal({
         name: cellToEdit.name,
@@ -230,7 +234,8 @@ export default function CareCellFormModal({
       setMaximumMembers('20');
       setStatus('Active');
 
-      CareCellService.getNextCareCellCode().then((code) => {
+      const targetChurchId = propChurchId || activeChurch?.id;
+      CareCellService.getNextCareCellCode(targetChurchId).then((code) => {
         setCellCode(code);
       });
     }
@@ -239,7 +244,8 @@ export default function CareCellFormModal({
     const loadMembers = async () => {
       setLoadingMembers(true);
       try {
-        const raw = await FirestoreService.getAllMembers();
+        const targetChurchId = propChurchId || activeChurch?.id || cellToEdit?.churchId;
+        const raw = await FirestoreService.getAllMembers({ churchId: targetChurchId });
         const mapped = raw.map((m: any) => ({
           id: m.id,
           name: m.name || m.firstName || 'Member',
@@ -267,9 +273,10 @@ export default function CareCellFormModal({
     };
     loadMembers();
     if (visible) {
-      CareCellService.getChurchAdmins().then(setChurchAdmins).catch(() => {});
+      const targetChurchId = propChurchId || activeChurch?.id || cellToEdit?.churchId;
+      CareCellService.getChurchAdmins(targetChurchId).then(setChurchAdmins).catch(() => {});
     }
-  }, [visible, cellToEdit]);
+  }, [visible, cellToEdit, propChurchId, activeChurch?.id]);
 
   // Compute members whose residential location matches the care cell location
   const locationMatchedMembers = useMemo(() => {
@@ -342,7 +349,7 @@ export default function CareCellFormModal({
 
     setSaving(true);
     try {
-      const churchId = await CareCellService.getChurchId();
+      const churchId = propChurchId || activeChurch?.id || cellToEdit?.churchId || (await CareCellService.getChurchId());
       const payload: any = {
         name: name.trim(),
         cellCode: cellCode.trim(),

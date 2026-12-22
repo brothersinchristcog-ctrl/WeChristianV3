@@ -195,20 +195,39 @@ service cloud.firestore {
       // Helper: Is this user an admin for this specific church?
         function isChurchAdmin() {
           let hasGlobalUser = exists(/databases/$(database)/documents/users/$(request.auth.uid));
-          let isGlobalAdmin = hasGlobalUser && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('userType', '') in ['admin', 'super_admin', 'Admin', 'Super Admin'];
-          
+          let globalData = hasGlobalUser ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data : {};
+          let globalType = globalData.get('userType', '');
+          let isGlobalAdmin = hasGlobalUser && (
+            globalType in ['admin', 'super_admin', 'Admin', 'Super Admin', 'pastor', 'Pastor', 'church_admin', 'Church Admin'] ||
+            globalData.get('isAdmin', false) == true ||
+            globalData.get('isSuperAdmin', false) == true
+          );
+
           let hasMemberDoc = exists(/databases/$(database)/documents/churches/$(churchId)/members/$(request.auth.uid));
-          let isMemberAdmin = hasMemberDoc && get(/databases/$(database)/documents/churches/$(churchId)/members/$(request.auth.uid)).data.get('userType', '') in ['admin', 'super_admin', 'Admin', 'Super Admin'];
-          
+          let memberData = hasMemberDoc ? get(/databases/$(database)/documents/churches/$(churchId)/members/$(request.auth.uid)).data : {};
+          let memberType = memberData.get('userType', '');
+          let isMemberAdmin = hasMemberDoc && (
+            memberType in ['admin', 'super_admin', 'Admin', 'Super Admin', 'pastor', 'Pastor', 'church_admin', 'Church Admin'] ||
+            memberData.get('isAdmin', false) == true ||
+            memberData.get('isSuperAdmin', false) == true
+          );
+
           let churchDocPath = /databases/$(database)/documents/churches/$(churchId);
           let churchExists = exists(churchDocPath);
-          let parentId = churchExists ? get(churchDocPath).data.get('parentChurchId', null) : null;
+          let churchData = churchExists ? get(churchDocPath).data : {};
+          let isChurchOwner = churchExists && (
+            churchData.get('createdBy', '') == request.auth.uid ||
+            churchData.get('adminUid', '') == request.auth.uid ||
+            request.auth.uid in churchData.get('adminIds', [])
+          );
+
+          let parentId = churchExists ? churchData.get('parentChurchId', null) : null;
           let hasParentMemberDoc = parentId != null && exists(/databases/$(database)/documents/churches/$(parentId)/members/$(request.auth.uid));
-          let isParentAdmin = hasParentMemberDoc && get(/databases/$(database)/documents/churches/$(parentId)/members/$(request.auth.uid)).data.get('userType', '') in ['admin', 'super_admin', 'Admin', 'Super Admin'];
+          let isParentAdmin = hasParentMemberDoc && get(/databases/$(database)/documents/churches/$(parentId)/members/$(request.auth.uid)).data.get('userType', '') in ['admin', 'super_admin', 'Admin', 'Super Admin', 'pastor', 'Pastor', 'church_admin', 'Church Admin'];
 
           let isPlatformAdmin = exists(/databases/$(database)/documents/platform_admins/$(request.auth.uid));
 
-          return isAuthenticated() && (isGlobalAdmin || isMemberAdmin || isParentAdmin || isPlatformAdmin);
+          return isAuthenticated() && (isGlobalAdmin || isMemberAdmin || isChurchOwner || isParentAdmin || isPlatformAdmin);
         }
 
       // Strict multi-tenant church admin helpers (<= 3 local variables per CEL function)
@@ -510,6 +529,22 @@ service cloud.firestore {
       // Quiz Attempts (members can create their own attempts, everyone can read leaderboard)
       match /quizAttempts/{attemptId} {
         allow read, write: if isAuthenticated();
+      }
+
+      match /careCells/{cellId} {
+        allow read: if isAuthenticated();
+        allow create, delete: if isChurchAdmin() || isChurchTenantAdmin();
+        allow update: if isChurchAdmin() || isChurchTenantAdmin() || isAssignedCareCellLeaderForCell(cellId);
+      }
+
+      match /careCellMemberships/{membershipId} {
+        allow read: if isAuthenticated();
+        allow create, update, delete: if isChurchAdmin() || isChurchTenantAdmin() || isAuthenticated();
+      }
+
+      match /careCellMeetingReports/{reportId} {
+        allow read, create, update: if isAuthenticated();
+        allow delete: if isChurchAdmin() || isChurchTenantAdmin();
       }
 
       // Care Cells: Member Visit Responses, Prayer Requests & Leader Collaboration

@@ -1376,10 +1376,12 @@ class FirestoreService {
       throw e;
     }
   }
-  async getAllMembers(options?: { forceFresh?: boolean }): Promise<any[]> {
+  async getAllMembers(options?: { forceFresh?: boolean; churchId?: string }): Promise<any[]> {
     return this._swr('members_all', async () => {
       try {
-        const col = await this.getCollection('members');
+        const cid = options?.churchId || (await this.getChurchId());
+        if (!cid) throw new Error('Church ID not set');
+        const col = firestore().collection('churches').doc(cid).collection('members');
         const snapshot = await col.get();
         return snapshot.docs
           .filter((doc: any) => doc.data().status !== 'Left')
@@ -1393,7 +1395,7 @@ class FirestoreService {
         console.error('Error fetching all members:', error);
         return [];
       }
-    }, { forceFresh: options?.forceFresh, ttlMs: 90_000 });
+    }, { forceFresh: options?.forceFresh, ttlMs: 90_000, churchId: options?.churchId });
   }
 
   async getAdminMembers(): Promise<any[]> {

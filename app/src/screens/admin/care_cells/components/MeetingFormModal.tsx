@@ -15,6 +15,7 @@ import {
 import { X, Calendar, Clock, MapPin, BookOpen, ChevronDown, Check, Sparkles } from 'lucide-react-native';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import CareCellService from '../../../../services/CareCellService';
+import { useChurch } from '../../../../context/ChurchContext';
 import PrayerVerseService, { BibleBookItem } from '../../../../services/PrayerVerseService';
 import { formatDateDisplay } from '../../../../utils/DateUtils';
 import { useAdminTheme, createAdminThemedStyles } from '../careCellTheme';
@@ -36,6 +37,7 @@ interface MeetingFormModalProps {
   cells: CareCell[];
   defaultCellId?: string;
   meetingToEdit?: CareCellMeeting | null;
+  churchId?: string;
 }
 
 export default function MeetingFormModal({
@@ -45,7 +47,9 @@ export default function MeetingFormModal({
   cells,
   defaultCellId,
   meetingToEdit,
+  churchId: propChurchId,
 }: MeetingFormModalProps) {
+  const { activeChurch } = useChurch();
   const { isDark, primaryText, secondaryText } = useAdminTheme();
   const primaryBtnBg = isDark ? '#FFFFFF' : '#0F172A';
   const primaryBtnText = isDark ? '#000000' : '#FFFFFF';
@@ -180,7 +184,7 @@ export default function MeetingFormModal({
 
     setSaving(true);
     try {
-      const churchId = await CareCellService.getChurchId();
+      const churchId = propChurchId || activeChurch?.id || (await CareCellService.getChurchId());
       const targetCell = cells.find((c) => c.id === cellId);
 
       const payload = {
