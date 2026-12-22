@@ -148,7 +148,7 @@ const CATEGORIES = [
   },
 ];
 
-const FULL_WIDTH_MODULES = ['Songs', 'Members', 'Volunteer Management', 'Subscription', 'WeCelebrations', 'Baptism'];
+const FULL_WIDTH_MODULES = ['Songs', 'Members', 'Volunteer Management', 'Subscription', 'WeCelebrations', 'Baptism', 'We Christian Matrimony'];
 
 const FONTS = {
   serif: Platform.OS === 'ios' ? 'Georgia' : 'serif',
