@@ -202,7 +202,7 @@ const MatrimonyCoupleHeartIcon = ({ size = 18, color = '#FFFFFF' }: { size?: num
     { key: 'Promise',    navKey: 'nav.promise',    defaultLabel: 'Promise',    Icon: BookOpen,      bg: '#0F766E', fg: '#0F766E' },
     { key: 'Sermons',    navKey: 'nav.sermons',    defaultLabel: 'Sermons',    Icon: Mic,           bg: '#D8632E', fg: '#D8632E' },
     { key: 'Prayer',     navKey: 'nav.prayer',     defaultLabel: 'Prayer',     Icon: Heart,         bg: '#0284C7', fg: '#0284C7' },
-    { key: 'Profile',    navKey: 'nav.profile',    defaultLabel: 'Profile',    Icon: User,          bg: '#4F46E5', fg: '#4F46E5' },
+    { key: 'Profile',    navKey: 'nav.profile',    defaultLabel: 'Profile',    Icon: User,          bg: '#000000', fg: '#000000' },
   ] as const;
 
   const getTabConfig = (routeName: string, useDailyVerse: boolean = false, t?: (k: string) => string) => {
