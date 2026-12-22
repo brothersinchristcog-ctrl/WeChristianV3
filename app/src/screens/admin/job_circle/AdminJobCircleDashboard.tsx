@@ -11,12 +11,13 @@ import {
   Alert,
   Modal,
   Platform,
+  StatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import {
-  ArrowLeft,
+  ChevronLeft,
   Briefcase,
   Users,
   CheckCircle2,
@@ -583,68 +584,31 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
   });
 
   return (
-    <View style={[styles.container, { backgroundColor: screenBg }]}>
-      {/* ── 1. HERO SECTION (Exact Same Design As Daily Promise Tab) ── */}
-      <View
-        style={[
-          styles.hero,
-          {
-            backgroundColor: isDark ? '#000000' : '#FFFFFF',
-            borderBottomWidth: 1,
-            borderBottomColor: isDark ? '#27272A' : '#E2E8F0',
-            paddingBottom: 14,
-            marginBottom: 4,
-          },
-        ]}
-      >
-        <View style={styles.heroRow}>
-          {/* Circular Back Button (Returns directly to Dashboard) */}
-          <TouchableOpacity
-            onPress={handleBack}
-            style={[
-              styles.circularBackBtn,
-              {
-                borderColor: isDark ? '#3F3F46' : '#E2E8F0',
-                backgroundColor: isDark ? '#18181B' : '#FFFFFF',
-              },
-            ]}
-            activeOpacity={0.7}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <ArrowLeft size={22} color={isDark ? '#FFFFFF' : '#000000'} strokeWidth={2.2} />
-          </TouchableOpacity>
-
-          {/* Centered Serif Title */}
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
-            <Text
-              style={[
-                styles.heroTitle,
-                {
-                  color: isDark ? '#FFFFFF' : '#0F172A',
-                  fontFamily: SERIF,
-                },
-              ]}
-              numberOfLines={1}
+    <View style={[styles.container, { backgroundColor: isDark ? screenBg : '#EDE8DC' }]}>
+      <StatusBar barStyle="light-content" />
+      {/* ── 1. HERO SECTION (Standardized Navy Hero matching other Admin tabs) ── */}
+      <View style={styles.hero}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, paddingRight: 4 }}>
+            <TouchableOpacity
+              onPress={handleBack}
+              style={{ flexDirection: 'row', alignItems: 'center' }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              Job Circle
-            </Text>
+              <ChevronLeft size={20} color="#fff" style={{ marginLeft: -6, marginRight: 2 }} />
+              <Text style={{ color: '#fff', fontSize: 14, fontWeight: '600' }}>Back</Text>
+            </TouchableOpacity>
+            <Text style={[styles.heroTitle, { marginHorizontal: 8, opacity: 0.4 }]}>|</Text>
+            <Text style={[styles.heroTitle, { flexShrink: 1 }]} numberOfLines={1}>Job Circle</Text>
           </View>
 
-          {/* Clean Pill Action Button matching Daily Promise "+ New Promise" */}
           <TouchableOpacity
-            style={[
-              styles.newBtn,
-              {
-                backgroundColor: isDark ? '#FFFFFF' : '#000000',
-                borderColor: isDark ? '#FFFFFF' : '#000000',
-              },
-            ]}
+            style={styles.newBtn}
             onPress={() => navigation.navigate('AdminOpportunityEditor')}
-            activeOpacity={0.8}
+            activeOpacity={0.85}
           >
-            <Text style={[styles.newBtnTxt, { color: isDark ? '#000000' : '#FFFFFF' }]}>
-              + New Role
-            </Text>
+            <Plus size={15} color="#1a2d5a" strokeWidth={2.5} />
+            <Text style={styles.newBtnTxt}>New Role</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -1669,33 +1633,43 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
 
 const styles = createAdminThemedStyles(
   StyleSheet.create({
-    container: { flex: 1 },
-    hero: { paddingBottom: 6 },
-    heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
-    circularBackBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      borderWidth: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.05,
-      shadowRadius: 2,
-      elevation: 2,
+    container: { flex: 1, backgroundColor: '#EDE8DC' },
+    hero: {
+      backgroundColor: '#1a2d5a',
+      borderBottomLeftRadius: 18,
+      borderBottomRightRadius: 18,
+      paddingHorizontal: 16,
+      paddingTop: 8,
+      paddingBottom: 12,
+      marginBottom: 8,
     },
-    heroTitle: { fontSize: 20, fontWeight: '800', textAlign: 'center', letterSpacing: -0.4 },
+    heroTitle: {
+      color: '#fff',
+      fontSize: 20,
+      fontFamily: SERIF,
+      fontWeight: '600',
+      letterSpacing: -0.5,
+    },
     newBtn: {
-      borderRadius: 999,
-      paddingHorizontal: 13,
-      paddingVertical: 7.5,
-      borderWidth: 1.5,
+      backgroundColor: '#C9A84C',
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
+      gap: 4,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 10,
+      shadowColor: '#C9A84C',
+      shadowOpacity: 0.3,
+      shadowRadius: 4,
+      shadowOffset: { width: 0, height: 3 },
+      elevation: 4,
     },
-    newBtnTxt: { fontWeight: '800', fontSize: 12 },
+    newBtnTxt: {
+      color: '#1a2d5a',
+      fontSize: 13,
+      fontWeight: '800',
+      letterSpacing: 0.3,
+    },
     segmentContainer: {
       flexDirection: 'row',
       gap: 6,
