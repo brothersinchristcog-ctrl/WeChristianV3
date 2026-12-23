@@ -42,7 +42,7 @@ import {
 import { useAuth } from '../../../context/AuthContext';
 import { useChurch } from '../../../context/ChurchContext';
 import { AdminTabContext } from '../../../context/AdminTabContext';
-import { useAdminTheme, createAdminThemedStyles } from '../../../utils/adminThemeHelper';
+import { useCareCellAdminTheme, createCareCellAdminStyles } from '../care_cells/careCellTheme';
 import { getInstantMemory, loadWithInstantCache, makeScopedCacheKey } from '../../../utils/instantCache';
 import { parseLocalDate, toStandardDateString } from '../../../utils/DateUtils';
 import JobCircleService from '../../../services/JobCircleService';
@@ -150,12 +150,12 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
 
   const {
     isDark,
+    screenBg,
+    cardSurface,
     primaryText,
     secondaryText,
     borderColor: adminBorderColor,
-  } = useAdminTheme();
-  const screenBg = isDark ? '#000000' : '#EDE8DC';
-  const cardSurface = isDark ? '#18181B' : '#FFFFFF';
+  } = useCareCellAdminTheme();
 
   const churchId = activeChurch?.id || 'rhema';
   const jobCircleCacheKey = useMemo(
@@ -1631,7 +1631,7 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
   );
 }
 
-const styles = createAdminThemedStyles(
+const styles = createCareCellAdminStyles(
   StyleSheet.create({
     container: { flex: 1, backgroundColor: '#EDE8DC' },
     hero: {
