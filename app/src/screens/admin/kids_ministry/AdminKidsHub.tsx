@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  ChevronLeft,
   ArrowLeft,
   Users,
   Calendar,
@@ -43,7 +44,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { AdminTabContext } from '../../../context/AdminTabContext';
 import KidsMinistryService from '../../../services/KidsMinistryService';
 import { CustomAlert } from '../../../components/CustomAlert';
-import { useAdminTheme } from '../../../utils/adminThemeHelper';
+import { useCareCellAdminTheme, createCareCellAdminStyles } from '../care_cells/careCellTheme';
 import { formatDateDisplay, toStandardDateString } from '../../../utils/DateUtils';
 import {
   ChildRecord,
@@ -102,7 +103,7 @@ const formatDateMonthYear = (dateStr: string | null | undefined): string => {
 
 export default function AdminKidsHub({ navigation }: any) {
   const insets = useSafeAreaInsets();
-  const { isDark, screenBg, cardSurface, secondarySurface, primaryText, secondaryText, barStyle } = useAdminTheme();
+  const { isDark, screenBg, cardSurface, secondarySurface, primaryText, secondaryText, barStyle } = useCareCellAdminTheme();
   const borderColor = isDark ? '#3F3F46' : '#CBD5E1';
   const { member } = useAuth();
   const churchId = member?.churchId || 'rhema';
@@ -495,31 +496,33 @@ export default function AdminKidsHub({ navigation }: any) {
 
   return (
     <View style={[styles.container, { backgroundColor: screenBg, paddingTop: adminTabCtx ? 0 : insets.top }]}>
-      <StatusBar barStyle={barStyle} backgroundColor={screenBg} />
+      <StatusBar barStyle="light-content" />
 
-      {/* ── TOP NAV HEADER ── */}
-      <View style={[styles.headerRow, { backgroundColor: screenBg, borderBottomColor: borderColor }]}>
-        <TouchableOpacity
-          style={styles.backBtnBare}
-          onPress={handleBack}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <ArrowLeft size={22} color={primaryText} strokeWidth={2.4} />
-        </TouchableOpacity>
+      {/* ── HERO HEADER (Standardized Navy Hero matching other Admin tabs) ── */}
+      <View style={styles.hero}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, paddingRight: 4 }}>
+            <TouchableOpacity
+              onPress={handleBack}
+              style={{ flexDirection: 'row', alignItems: 'center' }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <ChevronLeft size={20} color="#fff" style={{ marginLeft: -6, marginRight: 2 }} />
+              <Text style={{ color: '#fff', fontSize: 14, fontWeight: '600' }}>Back</Text>
+            </TouchableOpacity>
+            <Text style={[styles.heroTitle, { marginHorizontal: 8, opacity: 0.4 }]}>|</Text>
+            <Text style={[styles.heroTitle, { flexShrink: 1 }]} numberOfLines={1}>Kids Ministry</Text>
+          </View>
 
-        <View style={styles.headerTitles}>
-          <Text style={[styles.headerTitleSerif, { color: primaryText }]}>Kids Ministry Hub</Text>
-          <Text style={[styles.headerSubtitle, { color: secondaryText }]}>Sunday School & Child Safety Administration</Text>
+          <TouchableOpacity
+            style={styles.heroActionBtn}
+            onPress={() => setShowEnrollModal(true)}
+            activeOpacity={0.85}
+          >
+            <Plus size={15} color="#1a2d5a" strokeWidth={2.5} />
+            <Text style={styles.heroActionBtnTxt}>Enroll</Text>
+          </TouchableOpacity>
         </View>
-
-        <TouchableOpacity
-          style={[styles.addBtn, { backgroundColor: isDark ? '#FFFFFF' : '#0F172A' }]}
-          onPress={() => setShowEnrollModal(true)}
-          activeOpacity={0.8}
-        >
-          <Plus size={14} color={isDark ? '#000000' : '#FFFFFF'} strokeWidth={2.8} />
-          <Text style={[styles.addBtnText, { color: isDark ? '#000000' : '#FFFFFF' }]}>Enroll</Text>
-        </TouchableOpacity>
       </View>
 
       {/* ── TAB PILLS (HORIZONTALLY SCROLLABLE SO NO TAB IS CLIPPED) ── */}
@@ -2167,10 +2170,46 @@ export default function AdminKidsHub({ navigation }: any) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createCareCellAdminStyles(StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: '#EDE8DC',
+  },
+  hero: {
+    backgroundColor: '#1a2d5a',
+    borderBottomLeftRadius: 18,
+    borderBottomRightRadius: 18,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
+    marginBottom: 8,
+  },
+  heroTitle: {
+    color: '#fff',
+    fontSize: 20,
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    fontWeight: '600',
+    letterSpacing: -0.5,
+  },
+  heroActionBtn: {
+    backgroundColor: '#C9A84C',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    shadowColor: '#C9A84C',
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
+  },
+  heroActionBtnTxt: {
+    color: '#1a2d5a',
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
   headerRow: {
     flexDirection: 'row',
@@ -3331,4 +3370,4 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '700',
   },
-});
+}));
