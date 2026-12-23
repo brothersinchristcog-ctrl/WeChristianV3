@@ -90,7 +90,13 @@ import CreateGroupScreen from '../screens/chat/CreateGroupScreen';
 import GroupInfoScreen from '../screens/chat/GroupInfoScreen';
 import ChatService from '../services/ChatService';
 import KidsMinistryScreen from '../screens/kids_ministry/KidsMinistryScreen';
+import KidsFaceScanKiosk from '../screens/kids_ministry/KidsFaceScanKiosk';
+import KidsCheckOutScanner from '../screens/kids_ministry/KidsCheckOutScanner';
+import KidsTeacherKiosk from '../screens/kids_ministry/KidsTeacherKiosk';
 import JobCircleScreen from '../screens/job_circle/JobCircleScreen';
+import OpportunityDetailScreen from '../screens/job_circle/OpportunityDetailScreen';
+import AdminOpportunityEditor from '../screens/admin/job_circle/AdminOpportunityEditor';
+import AdminMinistryTeamsScreen from '../screens/admin/job_circle/AdminMinistryTeamsScreen';
 import MatrimonyNavigator from '../modules/matrimony/navigation/MatrimonyNavigator';
 import AdminMatrimonyProfileDetailScreen from '../screens/admin/AdminMatrimonyProfileDetailScreen';
 
@@ -1001,7 +1007,13 @@ function Navigation() {
             <Stack.Screen name="GroupInfo" component={renderPremium(GroupInfoScreen)} />
             <Stack.Screen name="Profile" component={renderPremium(ProfileScreen)} />
             <Stack.Screen name="KidsMinistry" component={renderPremium(KidsMinistryScreen)} />
+            <Stack.Screen name="KidsFaceScanKiosk" component={KidsFaceScanKiosk} />
+            <Stack.Screen name="KidsCheckOutScanner" component={KidsCheckOutScanner} />
+            <Stack.Screen name="KidsTeacherKiosk" component={KidsTeacherKiosk} />
             <Stack.Screen name="JobCircle" component={renderPremium(JobCircleScreen)} />
+            <Stack.Screen name="OpportunityDetailScreen" component={OpportunityDetailScreen} />
+            <Stack.Screen name="AdminOpportunityEditor" component={AdminOpportunityEditor} />
+            <Stack.Screen name="AdminMinistryTeamsScreen" component={AdminMinistryTeamsScreen} />
             <Stack.Screen name="Matrimony" component={renderPremium(MatrimonyNavigator)} />
             <Stack.Screen name="AdminMatrimonyProfileDetail" component={AdminMatrimonyProfileDetailScreen} />
           </>
@@ -1061,7 +1073,11 @@ function Navigation() {
             <Stack.Screen name="GroupInfo" component={renderPremium(GroupInfoScreen)} />
             <Stack.Screen name="Profile" component={renderPremium(ProfileScreen)} />
             <Stack.Screen name="KidsMinistry" component={renderPremium(KidsMinistryScreen)} />
+            <Stack.Screen name="KidsFaceScanKiosk" component={KidsFaceScanKiosk} />
+            <Stack.Screen name="KidsCheckOutScanner" component={KidsCheckOutScanner} />
+            <Stack.Screen name="KidsTeacherKiosk" component={KidsTeacherKiosk} />
             <Stack.Screen name="JobCircle" component={renderPremium(JobCircleScreen)} />
+            <Stack.Screen name="OpportunityDetailScreen" component={OpportunityDetailScreen} />
             <Stack.Screen name="Matrimony" component={renderPremium(MatrimonyNavigator)} />
           </>
         ) : (
