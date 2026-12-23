@@ -53,6 +53,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
     loadCachedMember();
 
+    // Safety timeout: never leave the user stuck on the splash screen if Firebase Auth/Firestore stalls
+    const safetyTimer = setTimeout(() => {
+      setLoading(false);
+    }, 5000);
+
     // Handle user state changes
     const subscriber = auth().onAuthStateChanged(async (userState) => {
       if (userState && userState.isAnonymous) {
@@ -75,10 +80,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           console.log('🔐 [Auth] User Logged In:', userState.uid);
           
-          // Check Super Admin Status
+          // Check Super Admin Status (with 3s timeout so slow network never stalls boot)
           try {
-            const adminDoc = await firestore().collection('platform_admins').doc(userState.uid).get();
-            const isAdmin = typeof (adminDoc as any).exists === 'function' ? (adminDoc as any).exists() : Boolean((adminDoc as any).exists);
+            const adminDoc = await Promise.race([
+              firestore().collection('platform_admins').doc(userState.uid).get(),
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+            ]);
+            const isAdmin = adminDoc
+              ? (typeof (adminDoc as any).exists === 'function' ? (adminDoc as any).exists() : Boolean((adminDoc as any).exists))
+              : false;
             setIsPlatformSuperAdmin(isAdmin);
             if (isAdmin) {
               const notifSvc = require('../services/NotificationService').default;
@@ -89,11 +99,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setIsPlatformSuperAdmin(false);
           }
           
-          // CRITICAL FIX: Force token refresh immediately after login
+          // CRITICAL FIX: Force token refresh immediately after login (3s timeout)
           // This ensures the native Firestore SDK receives the Auth token properly
           // which prevents [firestore/permission-denied] errors.
           try {
-            await userState.getIdToken(true);
+            await Promise.race([
+              userState.getIdToken(true),
+              new Promise<void>((resolve) => setTimeout(resolve, 3000)),
+            ]);
           } catch (tokenErr) {
             console.warn('⚠️ [Auth] Token refresh failed (offline?):', tokenErr);
           }
@@ -299,9 +312,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       
       // Always clear loading — never block the user
+      clearTimeout(safetyTimer);
       setLoading(false);
     });
-    return subscriber; 
+    return () => {
+      clearTimeout(safetyTimer);
+      subscriber();
+    }; 
   }, []);
 
   const signInAnonymously = async () => {
