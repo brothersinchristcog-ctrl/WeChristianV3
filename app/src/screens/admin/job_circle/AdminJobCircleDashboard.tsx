@@ -210,9 +210,38 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
     visible: boolean;
     title: string;
     message: string;
-    variant?: 'success' | 'danger';
+    variant?: 'success' | 'danger' | 'confirm';
     details?: JobCircleSuccessDetail[];
   }>({ visible: false, title: '', message: '' });
+
+  const [confirmModal, setConfirmModal] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    confirmText: string;
+    variant?: 'confirm' | 'danger';
+    details?: JobCircleSuccessDetail[];
+    reopenReviewOnCancel?: boolean;
+    onConfirm: () => Promise<void> | void;
+  }>({ visible: false, title: '', message: '', confirmText: 'Confirm', onConfirm: () => {} });
+
+  const openConfirmModal = (payload: {
+    title: string;
+    message: string;
+    confirmText: string;
+    variant?: 'confirm' | 'danger';
+    details?: JobCircleSuccessDetail[];
+    reopenReviewOnCancel?: boolean;
+    onConfirm: () => Promise<void> | void;
+  }) => {
+    setReviewModalVisible(false);
+    setScheduleModalVisible(false);
+    setTimeout(() => {
+      if (mountedRef.current) {
+        setConfirmModal({ visible: true, ...payload });
+      }
+    }, 180);
+  };
 
   const openSuccessModal = (payload: {
     title: string;
@@ -330,45 +359,45 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
   // Status Action: Under Review with confirmation dialog
   const handleSetUnderReview = () => {
     if (!selectedApp) return;
-    Alert.alert(
-      'Mark Under Review',
-      `Move ${selectedApp.memberName}'s application for "${selectedApp.opportunityTitle}" into Under Review?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Confirm',
-          style: 'default',
-          onPress: async () => {
-            try {
-              setUpdatingStatus(true);
-              await JobCircleService.updateApplicationStatus(churchId, selectedApp.id, 'under_review', {
-                adminId: user?.uid || 'admin',
-                adminName: member?.name || user?.displayName || 'Admin',
-                adminNotes: adminNotes.trim(),
-              });
-              setApplications(prev =>
-                prev.map(a => (a.id === selectedApp.id ? { ...a, status: 'under_review', adminNotes: adminNotes.trim() } : a))
-              );
-              setSelectedApp(prev => (prev ? { ...prev, status: 'under_review', adminNotes: adminNotes.trim() } : null));
-              openSuccessModal({
-                title: 'Status Updated!',
-                message: 'Application has been marked as Under Review.',
-                details: [
-                  { label: 'Applicant', value: selectedApp.memberName },
-                  { label: 'Role', value: selectedApp.opportunityTitle },
-                  { label: 'Status', value: 'Under Review' },
-                ],
-              });
-            } catch (err: any) {
-              console.error('Update status error:', err);
-              Alert.alert('Error', err.message || 'Could not update application status.');
-            } finally {
-              setUpdatingStatus(false);
-            }
-          },
-        },
-      ]
-    );
+    openConfirmModal({
+      title: 'Mark Under Review',
+      message: `Move ${selectedApp.memberName}'s application for "${selectedApp.opportunityTitle}" into Under Review?`,
+      confirmText: 'Confirm',
+      variant: 'confirm',
+      reopenReviewOnCancel: true,
+      details: [
+        { label: 'Applicant', value: selectedApp.memberName },
+        { label: 'Role', value: selectedApp.opportunityTitle },
+      ],
+      onConfirm: async () => {
+        try {
+          setUpdatingStatus(true);
+          await JobCircleService.updateApplicationStatus(churchId, selectedApp.id, 'under_review', {
+            adminId: user?.uid || 'admin',
+            adminName: member?.name || user?.displayName || 'Admin',
+            adminNotes: adminNotes.trim(),
+          });
+          setApplications(prev =>
+            prev.map(a => (a.id === selectedApp.id ? { ...a, status: 'under_review', adminNotes: adminNotes.trim() } : a))
+          );
+          setSelectedApp(prev => (prev ? { ...prev, status: 'under_review', adminNotes: adminNotes.trim() } : null));
+          openSuccessModal({
+            title: 'Status Updated!',
+            message: 'Application has been marked as Under Review.',
+            details: [
+              { label: 'Applicant', value: selectedApp.memberName },
+              { label: 'Role', value: selectedApp.opportunityTitle },
+              { label: 'Status', value: 'Under Review' },
+            ],
+          });
+        } catch (err: any) {
+          console.error('Update status error:', err);
+          Alert.alert('Error', err.message || 'Could not update application status.');
+        } finally {
+          setUpdatingStatus(false);
+        }
+      },
+    });
   };
 
   // Status Action: Open Interview Scheduler
@@ -445,127 +474,125 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
   // Status Action: Select / Appoint
   const handleSelectAppoint = () => {
     if (!selectedApp) return;
-    Alert.alert(
-      'Confirm Appointment',
-      `Are you sure you want to appoint ${selectedApp.memberName} to the "${selectedApp.opportunityTitle}" ministry?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Confirm & Appoint',
-          style: 'default',
-          onPress: async () => {
-            try {
-              setUpdatingStatus(true);
-              await JobCircleService.updateApplicationStatus(churchId, selectedApp.id, 'selected', {
-                adminId: user?.uid || 'admin',
-                adminName: member?.name || user?.displayName || 'Admin',
-                adminNotes: adminNotes.trim(),
-              });
-              setApplications(prev =>
-                prev.map(a => (a.id === selectedApp.id ? { ...a, status: 'selected', adminNotes: adminNotes.trim() } : a))
-              );
-              setSelectedApp(prev => (prev ? { ...prev, status: 'selected', adminNotes: adminNotes.trim() } : null));
-              openSuccessModal({
-                title: 'Candidate Appointed!',
-                message: `${selectedApp.memberName} has been appointed to the ministry team.`,
-                details: [
-                  { label: 'Applicant', value: selectedApp.memberName },
-                  { label: 'Role', value: selectedApp.opportunityTitle },
-                  { label: 'Status', value: 'Appointed' },
-                ],
-              });
-            } catch (err: any) {
-              console.error('Appoint error:', err);
-              Alert.alert('Error', err.message || 'Could not appoint candidate.');
-            } finally {
-              setUpdatingStatus(false);
-            }
-          },
-        },
-      ]
-    );
+    openConfirmModal({
+      title: 'Confirm Appointment',
+      message: `Appoint ${selectedApp.memberName} to the "${selectedApp.opportunityTitle}" ministry?`,
+      confirmText: 'Appoint',
+      variant: 'confirm',
+      reopenReviewOnCancel: true,
+      details: [
+        { label: 'Applicant', value: selectedApp.memberName },
+        { label: 'Role', value: selectedApp.opportunityTitle },
+      ],
+      onConfirm: async () => {
+        try {
+          setUpdatingStatus(true);
+          await JobCircleService.updateApplicationStatus(churchId, selectedApp.id, 'selected', {
+            adminId: user?.uid || 'admin',
+            adminName: member?.name || user?.displayName || 'Admin',
+            adminNotes: adminNotes.trim(),
+          });
+          setApplications(prev =>
+            prev.map(a => (a.id === selectedApp.id ? { ...a, status: 'selected', adminNotes: adminNotes.trim() } : a))
+          );
+          setSelectedApp(prev => (prev ? { ...prev, status: 'selected', adminNotes: adminNotes.trim() } : null));
+          openSuccessModal({
+            title: 'Candidate Appointed!',
+            message: `${selectedApp.memberName} has been appointed to the ministry team.`,
+            details: [
+              { label: 'Applicant', value: selectedApp.memberName },
+              { label: 'Role', value: selectedApp.opportunityTitle },
+              { label: 'Status', value: 'Appointed' },
+            ],
+          });
+        } catch (err: any) {
+          console.error('Appoint error:', err);
+          Alert.alert('Error', err.message || 'Could not appoint candidate.');
+        } finally {
+          setUpdatingStatus(false);
+        }
+      },
+    });
   };
 
   // Status Action: Reject with confirmation
   const handleRejectApplication = () => {
     if (!selectedApp) return;
-    Alert.alert(
-      'Confirm Rejection',
-      `Are you sure you want to decline ${selectedApp.memberName}'s application for this ministry opportunity?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Decline Application',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              setUpdatingStatus(true);
-              await JobCircleService.updateApplicationStatus(churchId, selectedApp.id, 'rejected', {
-                adminId: user?.uid || 'admin',
-                adminName: member?.name || user?.displayName || 'Admin',
-                adminNotes: adminNotes.trim(),
-              });
-              setApplications(prev =>
-                prev.map(a => (a.id === selectedApp.id ? { ...a, status: 'rejected', adminNotes: adminNotes.trim() } : a))
-              );
-              setSelectedApp(prev => (prev ? { ...prev, status: 'rejected', adminNotes: adminNotes.trim() } : null));
-              openSuccessModal({
-                title: 'Application Updated',
-                message: 'Application status has been updated to Declined.',
-                variant: 'danger',
-                details: [
-                  { label: 'Applicant', value: selectedApp.memberName },
-                  { label: 'Role', value: selectedApp.opportunityTitle },
-                  { label: 'Status', value: 'Declined' },
-                ],
-              });
-            } catch (err: any) {
-              console.error('Reject error:', err);
-              Alert.alert('Error', err.message || 'Could not reject application.');
-            } finally {
-              setUpdatingStatus(false);
-            }
-          },
-        },
-      ]
-    );
+    openConfirmModal({
+      title: 'Decline Application',
+      message: `Are you sure you want to decline ${selectedApp.memberName}'s application?`,
+      confirmText: 'Decline',
+      variant: 'danger',
+      reopenReviewOnCancel: true,
+      details: [
+        { label: 'Applicant', value: selectedApp.memberName },
+        { label: 'Role', value: selectedApp.opportunityTitle },
+      ],
+      onConfirm: async () => {
+        try {
+          setUpdatingStatus(true);
+          await JobCircleService.updateApplicationStatus(churchId, selectedApp.id, 'rejected', {
+            adminId: user?.uid || 'admin',
+            adminName: member?.name || user?.displayName || 'Admin',
+            adminNotes: adminNotes.trim(),
+          });
+          setApplications(prev =>
+            prev.map(a => (a.id === selectedApp.id ? { ...a, status: 'rejected', adminNotes: adminNotes.trim() } : a))
+          );
+          setSelectedApp(prev => (prev ? { ...prev, status: 'rejected', adminNotes: adminNotes.trim() } : null));
+          openSuccessModal({
+            title: 'Application Updated',
+            message: 'Application status has been updated to Declined.',
+            variant: 'danger',
+            details: [
+              { label: 'Applicant', value: selectedApp.memberName },
+              { label: 'Role', value: selectedApp.opportunityTitle },
+              { label: 'Status', value: 'Declined' },
+            ],
+          });
+        } catch (err: any) {
+          console.error('Reject error:', err);
+          Alert.alert('Error', err.message || 'Could not reject application.');
+        } finally {
+          setUpdatingStatus(false);
+        }
+      },
+    });
   };
 
   const handleDeleteApplication = (app: JobApplication) => {
-    Alert.alert(
-      'Delete Application',
-      `Are you sure you want to delete the application submitted by "${app.memberName}" for "${app.opportunityTitle}"? This cannot be undone.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await JobCircleService.deleteApplication(churchId, app.id, app.opportunityId);
-              setApplications(prev => prev.filter(a => a.id !== app.id));
-              if (selectedApp?.id === app.id) {
-                setReviewModalVisible(false);
-                setSelectedApp(null);
-              }
-              setSuccessModal({
-                visible: true,
-                title: 'Application Deleted',
-                message: 'The application has been removed.',
-                variant: 'danger',
-                details: [
-                  { label: 'Applicant', value: app.memberName },
-                  { label: 'Role', value: app.opportunityTitle },
-                ],
-              });
-            } catch (err: any) {
-              console.error('Delete application error:', err);
-              Alert.alert('Error', err?.message || 'Could not delete application.');
-            }
-          },
-        },
-      ]
-    );
+    openConfirmModal({
+      title: 'Delete Application',
+      message: `Remove the application submitted by "${app.memberName}"? This cannot be undone.`,
+      confirmText: 'Delete',
+      variant: 'danger',
+      reopenReviewOnCancel: selectedApp?.id === app.id,
+      details: [
+        { label: 'Applicant', value: app.memberName },
+        { label: 'Role', value: app.opportunityTitle },
+      ],
+      onConfirm: async () => {
+        try {
+          await JobCircleService.deleteApplication(churchId, app.id, app.opportunityId);
+          setApplications(prev => prev.filter(a => a.id !== app.id));
+          if (selectedApp?.id === app.id) {
+            setSelectedApp(null);
+          }
+          openSuccessModal({
+            title: 'Application Deleted',
+            message: 'The application has been removed.',
+            variant: 'danger',
+            details: [
+              { label: 'Applicant', value: app.memberName },
+              { label: 'Role', value: app.opportunityTitle },
+            ],
+          });
+        } catch (err: any) {
+          console.error('Delete application error:', err);
+          Alert.alert('Error', err?.message || 'Could not delete application.');
+        }
+      },
+    });
   };
 
   const handleToggleOpportunityStatus = async (opp: JobOpportunity, newStatus: 'approved' | 'closed') => {
@@ -1713,6 +1740,30 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
             setReopenReviewAfterDoc(false);
             setTimeout(() => setReviewModalVisible(true), 180);
           }
+        }}
+      />
+
+      <JobCircleSuccessModal
+        visible={confirmModal.visible}
+        title={confirmModal.title}
+        message={confirmModal.message}
+        variant={confirmModal.variant || 'confirm'}
+        details={confirmModal.details}
+        buttonText={confirmModal.confirmText}
+        cancelText="Cancel"
+        onCancel={() => {
+          const reopen = confirmModal.reopenReviewOnCancel;
+          setConfirmModal((prev) => ({ ...prev, visible: false }));
+          if (reopen) {
+            setTimeout(() => setReviewModalVisible(true), 180);
+          }
+        }}
+        onClose={() => {
+          const action = confirmModal.onConfirm;
+          setConfirmModal((prev) => ({ ...prev, visible: false }));
+          setTimeout(() => {
+            action();
+          }, 180);
         }}
       />
 

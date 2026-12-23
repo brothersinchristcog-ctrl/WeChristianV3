@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { CheckCircle2, Trash2 } from 'lucide-react-native';
+import { CheckCircle2, HelpCircle, Trash2 } from 'lucide-react-native';
 
 export interface JobCircleSuccessDetail {
   label: string;
@@ -19,9 +19,11 @@ interface JobCircleSuccessModalProps {
   title: string;
   message: string;
   buttonText?: string;
-  variant?: 'success' | 'danger';
+  cancelText?: string;
+  variant?: 'success' | 'danger' | 'confirm';
   details?: JobCircleSuccessDetail[];
   onClose: () => void;
+  onCancel?: () => void;
 }
 
 export default function JobCircleSuccessModal({
@@ -29,14 +31,18 @@ export default function JobCircleSuccessModal({
   title,
   message,
   buttonText = 'Done',
+  cancelText,
   variant = 'success',
   details,
   onClose,
+  onCancel,
 }: JobCircleSuccessModalProps) {
   const isDanger = variant === 'danger';
-  const accentColor = isDanger ? '#DC2626' : '#059669';
-  const badgeBg = isDanger ? '#FEE2E2' : '#ECFDF5';
-  const badgeRing = isDanger ? '#FECACA' : '#A7F3D0';
+  const isConfirm = variant === 'confirm';
+  const accentColor = isDanger ? '#DC2626' : isConfirm ? '#1a2d5a' : '#059669';
+  const badgeBg = isDanger ? '#FEE2E2' : isConfirm ? '#EFF6FF' : '#ECFDF5';
+  const badgeRing = isDanger ? '#FECACA' : isConfirm ? '#BFDBFE' : '#A7F3D0';
+  const showDualButtons = Boolean(onCancel && cancelText);
 
   return (
     <Modal
@@ -52,6 +58,8 @@ export default function JobCircleSuccessModal({
           <View style={[styles.iconCircle, { backgroundColor: badgeBg, borderColor: badgeRing }]}>
             {isDanger ? (
               <Trash2 size={30} color={accentColor} strokeWidth={2.2} />
+            ) : isConfirm ? (
+              <HelpCircle size={30} color={accentColor} strokeWidth={2.2} />
             ) : (
               <CheckCircle2 size={32} color={accentColor} strokeWidth={2.2} />
             )}
@@ -79,13 +87,32 @@ export default function JobCircleSuccessModal({
             </View>
           )}
 
-          <TouchableOpacity
-            style={styles.primaryBtn}
-            onPress={onClose}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.primaryBtnTxt}>{buttonText}</Text>
-          </TouchableOpacity>
+          {showDualButtons ? (
+            <View style={styles.dualBtnRow}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={onCancel}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.cancelBtnTxt}>{cancelText}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.primaryBtn, styles.dualPrimaryBtn, isDanger && { backgroundColor: '#DC2626', shadowColor: '#DC2626' }]}
+                onPress={onClose}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.primaryBtnTxt}>{buttonText}</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={[styles.primaryBtn, isDanger && { backgroundColor: '#DC2626', shadowColor: '#DC2626' }]}
+              onPress={onClose}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.primaryBtnTxt}>{buttonText}</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </Modal>
@@ -203,5 +230,28 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     letterSpacing: 0.3,
+  },
+  dualBtnRow: {
+    width: '100%',
+    flexDirection: 'row',
+    gap: 10,
+  },
+  dualPrimaryBtn: {
+    flex: 1,
+  },
+  cancelBtn: {
+    flex: 1,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  cancelBtnTxt: {
+    color: '#334155',
+    fontSize: 15,
+    fontWeight: '700',
   },
 });
