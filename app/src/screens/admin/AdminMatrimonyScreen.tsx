@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
-  ArrowLeft,
+  ChevronLeft,
   ChevronRight,
   Crown,
   Flag,
@@ -27,7 +27,7 @@ import {
 import { useIsFocused } from '@react-navigation/native';
 import { AdminTabContext } from '../../context/AdminTabContext';
 import { useChurch } from '../../context/ChurchContext';
-import { useAdminTheme } from '../../utils/adminThemeHelper';
+import { useCareCellAdminTheme } from './care_cells/careCellTheme';
 import CachedImage from '../../components/CachedImage';
 import { getInstantMemory, loadWithInstantCache, makeScopedCacheKey } from '../../utils/instantCache';
 import {
@@ -67,7 +67,7 @@ export default function AdminMatrimonyScreen({ navigation }: any) {
     barStyle,
     scaleFont,
     appFontFamily,
-  } = useAdminTheme();
+  } = useCareCellAdminTheme();
 
   const [filter, setFilter] = useState<FilterTab>('all');
   const [counts, setCounts] = useState<AdminMatrimonyCounts>({
@@ -409,52 +409,33 @@ export default function AdminMatrimonyScreen({ navigation }: any) {
 
   return (
     <View style={[styles.container, { backgroundColor: screenBg }]}>
-      <StatusBar barStyle={barStyle} backgroundColor={screenBg} />
+      <StatusBar barStyle="light-content" />
 
-      {/* Header */}
-      <View style={[styles.header, { borderBottomColor: borderColor }]}>
-        <View style={styles.headerSideLeft}>
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={handleBackPress}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <ArrowLeft size={22} color={primaryText} />
-          </TouchableOpacity>
-        </View>
-
-        <Text
-          style={[
-            styles.headerTitle,
-            {
-              flex: 1,
-              textAlign: 'center',
-              color: primaryText,
-              fontFamily: appFontFamily,
-              fontSize: scaleFont(17.5),
-            },
-          ]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-        >
-          We Christian Matrimony
-        </Text>
-
-        <View style={styles.headerSideRight}>
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => setPlansModalVisible(true)}
-            style={styles.plansBtnShadow}
-          >
-            <LinearGradient
-              colors={['#8A1F52', CORAL]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.plansBtnGradient}
+      {/* Hero Header (Standardized Navy Hero matching other Admin tabs) */}
+      <View style={styles.hero}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, paddingRight: 4 }}>
+            <TouchableOpacity
+              onPress={handleBackPress}
+              style={{ flexDirection: 'row', alignItems: 'center' }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Crown size={15} color="#FDE047" />
-              <Text style={[styles.plansBtnTxt, { fontFamily: appFontFamily }]}>Plans</Text>
-            </LinearGradient>
+              <ChevronLeft size={20} color="#fff" style={{ marginLeft: -6, marginRight: 2 }} />
+              <Text style={{ color: '#fff', fontSize: 14, fontWeight: '600' }}>Back</Text>
+            </TouchableOpacity>
+            <Text style={[styles.heroTitle, { marginHorizontal: 8, opacity: 0.4 }]}>|</Text>
+            <Text style={[styles.heroTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit>
+              We Christian Matrimony
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            style={styles.heroActionBtn}
+            onPress={() => setPlansModalVisible(true)}
+            activeOpacity={0.85}
+          >
+            <Crown size={15} color="#1a2d5a" strokeWidth={2.5} />
+            <Text style={styles.heroActionBtnTxt}>Plans</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -592,7 +573,43 @@ export default function AdminMatrimonyScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: '#EDE8DC' },
+  hero: {
+    backgroundColor: '#1a2d5a',
+    borderBottomLeftRadius: 18,
+    borderBottomRightRadius: 18,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
+    marginBottom: 8,
+  },
+  heroTitle: {
+    color: '#fff',
+    fontSize: 20,
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    fontWeight: '600',
+    letterSpacing: -0.5,
+  },
+  heroActionBtn: {
+    backgroundColor: '#C9A84C',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    shadowColor: '#C9A84C',
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
+  },
+  heroActionBtnTxt: {
+    color: '#1a2d5a',
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
