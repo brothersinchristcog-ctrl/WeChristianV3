@@ -23,6 +23,7 @@ import {
   Calendar,
   ShieldCheck,
   Check,
+  CheckCircle2,
   AlertTriangle,
   Users,
   Image as ImageIcon,
@@ -118,6 +119,14 @@ export default function TeacherEnrollChildModal({
   const [medicalNotes, setMedicalNotes] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
+  const [enrollSuccess, setEnrollSuccess] = useState<{
+    title: string;
+    message: string;
+    childName: string;
+    className: string;
+    parentName: string;
+    child: ChildRecord;
+  } | null>(null);
 
   const calculatedAge = calculateChildAge(dob);
   const recommendedTier = getRecommendedClassTier(calculatedAge);
@@ -327,19 +336,14 @@ export default function TeacherEnrollChildModal({
         return;
       }
 
-      Alert.alert(
-        res.status === 'linked_existing' ? 'Existing Child Linked!' : 'Child Enrolled Successfully!',
-        res.message,
-        [
-          {
-            text: 'Done',
-            onPress: () => {
-              onChildEnrolled?.(res.child);
-              handleResetAndClose();
-            },
-          },
-        ]
-      );
+      setEnrollSuccess({
+        title: res.status === 'linked_existing' ? 'Existing Child Linked!' : 'Child Enrolled Successfully!',
+        message: res.message,
+        childName: childFullName.trim(),
+        className: assignedClassObj?.name || 'Assigned Class',
+        parentName,
+        child: res.child,
+      });
     } catch (err: any) {
       Alert.alert('Enrollment Failed', err.message || 'Could not complete child enrollment.');
     } finally {
@@ -776,6 +780,53 @@ export default function TeacherEnrollChildModal({
           }}
           onCancel={() => setShowDobPicker(false)}
         />
+
+        {enrollSuccess && (
+          <View style={styles.successOverlay}>
+            <View style={styles.successCard}>
+              <View style={styles.successAccentBar} />
+              <View style={styles.successIconCircle}>
+                <CheckCircle2 size={32} color="#059669" strokeWidth={2.2} />
+              </View>
+              <Text style={styles.successTitle}>{enrollSuccess.title}</Text>
+              <Text style={styles.successMessage}>{enrollSuccess.message}</Text>
+
+              <View style={styles.successDetailsBox}>
+                <View style={styles.successDetailRow}>
+                  <Text style={styles.successDetailLabel}>CHILD</Text>
+                  <Text style={styles.successDetailValue} numberOfLines={1}>
+                    {enrollSuccess.childName}
+                  </Text>
+                </View>
+                <View style={[styles.successDetailRow, styles.successDetailDivider]}>
+                  <Text style={styles.successDetailLabel}>CLASS</Text>
+                  <Text style={styles.successDetailValue} numberOfLines={1}>
+                    {enrollSuccess.className}
+                  </Text>
+                </View>
+                <View style={[styles.successDetailRow, styles.successDetailDivider]}>
+                  <Text style={styles.successDetailLabel}>PARENT</Text>
+                  <Text style={styles.successDetailValue} numberOfLines={1}>
+                    {enrollSuccess.parentName}
+                  </Text>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={styles.successDoneBtn}
+                onPress={() => {
+                  const child = enrollSuccess.child;
+                  setEnrollSuccess(null);
+                  onChildEnrolled?.(child);
+                  handleResetAndClose();
+                }}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.successDoneBtnTxt}>Done</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
       </View>
     </Modal>
   );
@@ -784,6 +835,114 @@ export default function TeacherEnrollChildModal({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  successOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(15, 23, 42, 0.58)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    zIndex: 50,
+  },
+  successCard: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    paddingHorizontal: 22,
+    paddingTop: 26,
+    paddingBottom: 22,
+    alignItems: 'center',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(26, 45, 90, 0.1)',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.22,
+    shadowRadius: 24,
+    elevation: 12,
+  },
+  successAccentBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 5,
+    backgroundColor: '#C9A84C',
+  },
+  successIconCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 2,
+    borderColor: '#A7F3D0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  successTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    color: '#1a2d5a',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  successMessage: {
+    fontSize: 13.5,
+    color: '#475569',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  successDetailsBox: {
+    width: '100%',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    marginBottom: 18,
+  },
+  successDetailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+    gap: 12,
+  },
+  successDetailDivider: {
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  successDetailLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#64748B',
+    letterSpacing: 0.4,
+  },
+  successDetailValue: {
+    flex: 1,
+    textAlign: 'right',
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  successDoneBtn: {
+    width: '100%',
+    backgroundColor: '#1a2d5a',
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  successDoneBtnTxt: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
   headerRow: {
     flexDirection: 'row',
