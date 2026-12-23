@@ -1367,7 +1367,7 @@ export default function AdminKidsHub({ navigation }: any) {
                       </View>
                       <ChevronRight size={15} color={secondaryText} />
                     </View>
-                    <Text style={[styles.portalGridTitle, { color: primaryText }]}>Rhema AI Studio</Text>
+                    <Text style={[styles.portalGridTitle, { color: primaryText }]}>We Christian AI Studio</Text>
                     <Text style={[styles.portalGridSub, { color: secondaryText }]}>
                       Automated crafts, stories & quiz maker
                     </Text>
@@ -1798,7 +1798,7 @@ export default function AdminKidsHub({ navigation }: any) {
                   <ChevronRight size={18} color="#FBBF24" />
                 </TouchableOpacity>
 
-                {/* Rhema AI Studio Launcher */}
+                {/* We Christian AI Studio Launcher */}
                 <TouchableOpacity
                   style={[styles.portalCard, { backgroundColor: cardSurface, borderColor: '#8B5CF6', borderWidth: 1 }]}
                   onPress={() => setShowAICopilotModal(true)}
@@ -1809,7 +1809,7 @@ export default function AdminKidsHub({ navigation }: any) {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.portalTitle, { color: '#C084FC' }]}>
-                      Launch Rhema AI Studio
+                      Launch We Christian AI Studio
                     </Text>
                     <Text style={[styles.portalSub, { color: secondaryText }]}>
                       Generate bilingual lesson plans, 4-choice quizzes, storybooks & craft ideas

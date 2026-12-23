@@ -157,7 +157,7 @@ export default function AdminAICopilotModal({
       if (e?.isUserCancelled || controller.signal.aborted) {
         return;
       }
-      console.error('Rhema AI Generation Error:', e);
+      console.error('We Christian AI Generation Error:', e);
       Alert.alert(
         'Generation Notice',
         e.message || 'Could not generate content. Please check your internet connection.'
@@ -240,7 +240,7 @@ export default function AdminAICopilotModal({
         `🙏 *TEACHER PRAYER*:\n${generatedLesson.teacherPrayer?.english || ''}\n${generatedLesson.teacherPrayer?.telugu || ''}\n\n` +
         `📦 *SUPPLIES*:\n${(generatedLesson.suppliesNeeded || []).join(', ')}\n\n` +
         `⏰ *SCHEDULE*:\n${scheduleText}\n\n` +
-        `_Generated via Rhema AI Kids Assistant_`;
+        `_Generated via We Christian AI Kids Assistant_`;
 
       await Share.share({ message });
     } catch (e) {
@@ -266,7 +266,7 @@ export default function AdminAICopilotModal({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Sparkles size={16} color="#D97706" />
               <Text style={[styles.titleSerif, { color: primaryText }]} numberOfLines={1} adjustsFontSizeToFit>
-                Rhema AI Studio
+                We Christian AI Studio
               </Text>
             </View>
             <Text style={{ fontSize: 11.5, color: secondaryText, marginTop: 2 }} numberOfLines={1}>
@@ -374,7 +374,7 @@ export default function AdminAICopilotModal({
             <View style={[styles.loadingCard, { backgroundColor: cardSurface, borderColor }]}>
               <ActivityIndicator size="large" color="#F59E0B" />
               <Text style={[styles.loadingTitle, { color: primaryText }]}>
-                Creating with Rhema AI... ({elapsedSeconds}s)
+                Creating with We Christian AI... ({elapsedSeconds}s)
               </Text>
               <Text style={[styles.loadingSub, { color: secondaryText }]}>
                 Crafting scriptural, bilingual Telugu & English Kids Ministry content.
