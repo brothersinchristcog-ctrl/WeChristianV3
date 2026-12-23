@@ -41,9 +41,9 @@ import NotificationService from '../../services/NotificationService';
 import { JobOpportunity, AttachmentInfo } from '../../types/jobCircle';
 
 interface OpportunityDetailScreenProps {
-  navigation: any;
-  route: {
-    params: {
+  navigation?: any;
+  route?: {
+    params?: {
       opportunityId?: string;
       applicationId?: string;
       opportunity?: JobOpportunity;
@@ -68,8 +68,8 @@ export default function OpportunityDetailScreen({ navigation, route }: Opportuni
   };
   const churchId = activeChurch?.id || 'default';
 
-  const [opportunity, setOpportunity] = useState<JobOpportunity | null>(route.params.opportunity || null);
-  const [loading, setLoading] = useState<boolean>(!route.params.opportunity);
+  const [opportunity, setOpportunity] = useState<JobOpportunity | null>(route?.params?.opportunity || null);
+  const [loading, setLoading] = useState<boolean>(!route?.params?.opportunity);
   
   // Application modal state
   const [applyModalVisible, setApplyModalVisible] = useState(false);
@@ -91,12 +91,12 @@ export default function OpportunityDetailScreen({ navigation, route }: Opportuni
   }, [opportunity?.id, user?.uid]);
 
   const loadOpportunity = async () => {
-    if (route.params.opportunity) {
+    if (route?.params?.opportunity) {
       setOpportunity(route.params.opportunity);
       setLoading(false);
       return;
     }
-    if (!route.params.opportunityId) return;
+    if (!route?.params?.opportunityId) return;
 
     try {
       setLoading(true);
