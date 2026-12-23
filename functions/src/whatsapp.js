@@ -2,6 +2,7 @@ import * as functionsV1 from 'firebase-functions/v1';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import axios from 'axios';
 import { onRequest, onCall, HttpsError } from 'firebase-functions/v2/https';
+import { isChurchActive } from './utils/subscriptionGuard.js';
 /**
  * Internal helper to send a WhatsApp Template (used by Cron Jobs)
  */
@@ -112,6 +113,9 @@ export const sendWAGreetingLatest = onCall({ invoker: 'public' }, async (request
         }
         // 1. Fetch Church's BYOC WhatsApp Credentials
         const db = getFirestore();
+        if (!(await isChurchActive(db, churchId, { cacheInactive: false }))) {
+            throw new HttpsError('permission-denied', 'Church subscription is inactive or expired. Please renew to send WhatsApp messages.');
+        }
         const secretsDoc = await db.collection('churches').doc(churchId).collection('secrets').doc('payment').get();
         const secrets = secretsDoc.data();
         let WA_ACCESS_TOKEN = "";

@@ -1,15 +1,35 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { useColorScheme } from 'react-native';
+import { useColorScheme, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useChurch } from './ChurchContext';
 
 type ThemeMode = 'light' | 'dark';
+export type FontStyleOption = 'modern' | 'classic' | 'prominent';
+
+export const FONT_STYLE_OPTIONS: { id: FontStyleOption; label: string; desc: string; family: string; preview: string }[] = [
+  { id: 'modern', label: 'Modern', desc: 'Clean · System default', family: Platform.OS === 'ios' ? 'System' : 'sans-serif', preview: 'sans-serif' },
+  { id: 'classic', label: 'Classic', desc: 'Elegant · Serif style', family: Platform.OS === 'ios' ? 'Georgia' : 'serif', preview: 'serif' },
+  { id: 'prominent', label: 'Prominent', desc: 'Bold · Crisp & clear', family: Platform.OS === 'ios' ? 'Avenir-Medium' : 'sans-serif-medium', preview: Platform.OS === 'ios' ? 'Avenir-Medium' : 'sans-serif-medium' },
+];
 
 interface ThemeContextType {
   mode: ThemeMode;
   isDark: boolean;
   toggleTheme: () => void;
   colors: any;
+  fontStyle: FontStyleOption;
+  scaleFont: (size: number) => number;
+  currentThemeOption: {
+    barStyle: 'light-content' | 'dark-content';
+    isDark: boolean;
+    bg: string;
+    surface: string;
+    text: string;
+    textSecondary: string;
+    border: string;
+    accent: string;
+    headerGradient: readonly [string, string];
+  };
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
@@ -69,8 +89,31 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     card: isDark ? '#1e293b' : '#ffffff',
   };
 
+  const scaleFont = (size: number) => size;
+  const currentThemeOption = {
+    barStyle: (isDark ? 'light-content' : 'dark-content') as 'light-content' | 'dark-content',
+    isDark,
+    bg: colors.background,
+    surface: colors.surface,
+    text: colors.text,
+    textSecondary: colors.textSecondary,
+    border: colors.border,
+    accent: colors.accent,
+    headerGradient: [colors.primary, colors.accent] as const,
+  };
+
   return (
-    <ThemeContext.Provider value={{ mode, isDark, toggleTheme, colors }}>
+    <ThemeContext.Provider
+      value={{
+        mode,
+        isDark,
+        toggleTheme,
+        colors,
+        fontStyle: 'modern',
+        scaleFont,
+        currentThemeOption,
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );

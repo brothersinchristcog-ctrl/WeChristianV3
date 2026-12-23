@@ -3,19 +3,20 @@
     "name": "We Christian",
     "slug": "we-christian",
     "scheme": "wechristian",
-    "version": "1.0.0",
-    "orientation": "portrait",
+    "version": "1.0.6",
+    "orientation": "default",
     "icon": "./assets/logo.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/logo.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#000000"
     },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.wechristian.app",
+      "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       },
@@ -26,30 +27,72 @@
     "android": {
       "package": "com.wechristian.app",
       "googleServicesFile": "./google-services.json",
+      "blockedPermissions": [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-logo.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#000000"
       },
       "edgeToEdgeEnabled": true,
-      "versionCode": 11,
+      "versionCode": 33,
       "config": {
         "googleMaps": {
           "apiKey": "AIzaSyAa7M7Xr7W_hNOpy3BeSHMBD6oEYjD78HA"
         }
-      }
+      },
+      "notificationChannels": [
+        {
+          "name": "Church & Chat Alerts",
+          "importance": "MAX",
+          "showBadge": true,
+          "sound": "default",
+          "id": "church_alerts"
+        },
+        {
+          "name": "Daily Verse",
+          "importance": "HIGH",
+          "showBadge": true,
+          "sound": "default",
+          "id": "daily_verse"
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "@react-native-firebase/app",
-      "@react-native-firebase/auth",
+      [
+        "@react-native-firebase/auth",
+        {
+          "ios": {
+            "experimentalUrlScheme": false
+          }
+        }
+      ],
       "@react-native-firebase/messaging",
       "@react-native-community/datetimepicker",
       [
         "expo-av",
         {
           "microphonePermission": "Allow We Christian to access your microphone to create events via voice."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow We Christian to access your camera for Kids Ministry check-in kiosks and photos."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow We Christian to access your photos to upload images.",
+          "cameraPermission": "Allow We Christian to access your camera to capture photos."
         }
       ],
       [
@@ -64,6 +107,20 @@
         "expo-contacts",
         {
           "contactsPermission": "Allow We Christian to access your contacts to invite members to the church."
+        }
+      ],
+      "./withRazorpayPatch.js",
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow We Christian to access your location to verify attendance at the church."
+        }
+      ],
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT_UP"
         }
       ]
     ],
