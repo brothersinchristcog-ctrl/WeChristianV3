@@ -40,6 +40,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useChurch } from '../../../context/ChurchContext';
 import { useCareCellAdminTheme, createCareCellAdminStyles } from '../care_cells/careCellTheme';
 import JobCircleService from '../../../services/JobCircleService';
+import JobCircleSuccessModal, { JobCircleSuccessDetail } from '../../../components/JobCircleSuccessModal';
 import {
   JobOpportunity,
   JobCategory,
@@ -203,6 +204,12 @@ export default function AdminOpportunityEditor({ navigation, route }: AdminOppor
 
   // Time Picker State for Schedule Slot
   const [timePickerTarget, setTimePickerTarget] = useState<{ slotIdx: number; field: 'start' | 'end' } | null>(null);
+  const [successModal, setSuccessModal] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    details?: JobCircleSuccessDetail[];
+  }>({ visible: false, title: '', message: '' });
 
   // Dynamic Lists for Responsibilities & Skills
   const [responsibilities, setResponsibilities] = useState<string[]>(
@@ -705,8 +712,22 @@ export default function AdminOpportunityEditor({ navigation, route }: AdminOppor
         });
       }
 
-      Alert.alert('Success', `Opportunity ${isPublish ? 'published live' : 'saved as draft'}!`);
-      navigation.goBack();
+      setSuccessModal({
+        visible: true,
+        title: editingOpp
+          ? 'Opportunity Updated!'
+          : isPublish
+          ? 'Opportunity Published!'
+          : 'Draft Saved!',
+        message: isPublish
+          ? 'Your ministry opportunity is now live in Job Circle for church members.'
+          : 'Your ministry opportunity has been saved as a draft.',
+        details: [
+          { label: 'Role', value: title.trim() },
+          { label: 'Location', value: location.trim() || 'Rhema Main Campus' },
+          { label: 'Status', value: isPublish ? 'Published Live' : 'Draft' },
+        ],
+      });
     } catch (err: any) {
       console.error('Error saving opportunity:', err);
       Alert.alert('Error', err.message || 'Could not save opportunity.');
@@ -1691,6 +1712,18 @@ export default function AdminOpportunityEditor({ navigation, route }: AdminOppor
         mode="time"
         onConfirm={handleTimeConfirm}
         onCancel={() => setTimePickerTarget(null)}
+      />
+
+      <JobCircleSuccessModal
+        visible={successModal.visible}
+        title={successModal.title}
+        message={successModal.message}
+        details={successModal.details}
+        buttonText="Back to Job Circle"
+        onClose={() => {
+          setSuccessModal((prev) => ({ ...prev, visible: false }));
+          navigation.goBack();
+        }}
       />
     </View>
   );

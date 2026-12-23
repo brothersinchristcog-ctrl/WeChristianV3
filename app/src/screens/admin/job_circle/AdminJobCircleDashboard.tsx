@@ -47,6 +47,7 @@ import { getInstantMemory, loadWithInstantCache, makeScopedCacheKey } from '../.
 import { parseLocalDate, toStandardDateString } from '../../../utils/DateUtils';
 import JobCircleService from '../../../services/JobCircleService';
 import InAppDocumentViewerModal from '../../../components/InAppDocumentViewerModal';
+import JobCircleSuccessModal, { JobCircleSuccessDetail } from '../../../components/JobCircleSuccessModal';
 import {
   JobOpportunity,
   JobApplication,
@@ -204,6 +205,13 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
 
   // In-App Resume / Document Viewer Modal State
   const [resumeDocToView, setResumeDocToView] = useState<{ url: string; name: string; mimeType?: string } | null>(null);
+  const [successModal, setSuccessModal] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    variant?: 'success' | 'danger';
+    details?: JobCircleSuccessDetail[];
+  }>({ visible: false, title: '', message: '' });
 
   const lastHandledAppDeepLinkRef = useRef<string>('');
 
@@ -326,7 +334,16 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
                 prev.map(a => (a.id === selectedApp.id ? { ...a, status: 'under_review', adminNotes: adminNotes.trim() } : a))
               );
               setSelectedApp(prev => (prev ? { ...prev, status: 'under_review', adminNotes: adminNotes.trim() } : null));
-              Alert.alert('Status Updated', 'Application marked as Under Review.');
+              setSuccessModal({
+                visible: true,
+                title: 'Status Updated!',
+                message: 'Application has been marked as Under Review.',
+                details: [
+                  { label: 'Applicant', value: selectedApp.memberName },
+                  { label: 'Role', value: selectedApp.opportunityTitle },
+                  { label: 'Status', value: 'Under Review' },
+                ],
+              });
             } catch (err: any) {
               console.error('Update status error:', err);
               Alert.alert('Error', err.message || 'Could not update application status.');
@@ -394,7 +411,16 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
           : null
       );
       setScheduleModalVisible(false);
-      Alert.alert('Interview Scheduled', `Meeting scheduled for ${dateStr} at ${interviewTime}. The applicant has been notified.`);
+      setSuccessModal({
+        visible: true,
+        title: 'Interview Scheduled!',
+        message: 'The interview has been scheduled and the applicant has been notified.',
+        details: [
+          { label: 'Applicant', value: selectedApp.memberName },
+          { label: 'Date', value: dateStr },
+          { label: 'Time', value: interviewTime },
+        ],
+      });
     } catch (err: any) {
       console.error('Schedule interview error:', err);
       Alert.alert('Error', err.message || 'Could not schedule interview.');
@@ -426,7 +452,16 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
                 prev.map(a => (a.id === selectedApp.id ? { ...a, status: 'selected', adminNotes: adminNotes.trim() } : a))
               );
               setSelectedApp(prev => (prev ? { ...prev, status: 'selected', adminNotes: adminNotes.trim() } : null));
-              Alert.alert('Candidate Appointed', `${selectedApp.memberName} has been appointed to the ministry team!`);
+              setSuccessModal({
+                visible: true,
+                title: 'Candidate Appointed!',
+                message: `${selectedApp.memberName} has been appointed to the ministry team.`,
+                details: [
+                  { label: 'Applicant', value: selectedApp.memberName },
+                  { label: 'Role', value: selectedApp.opportunityTitle },
+                  { label: 'Status', value: 'Appointed' },
+                ],
+              });
             } catch (err: any) {
               console.error('Appoint error:', err);
               Alert.alert('Error', err.message || 'Could not appoint candidate.');
@@ -462,7 +497,17 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
                 prev.map(a => (a.id === selectedApp.id ? { ...a, status: 'rejected', adminNotes: adminNotes.trim() } : a))
               );
               setSelectedApp(prev => (prev ? { ...prev, status: 'rejected', adminNotes: adminNotes.trim() } : null));
-              Alert.alert('Application Updated', 'Application status updated to Rejected.');
+              setSuccessModal({
+                visible: true,
+                title: 'Application Updated',
+                message: 'Application status has been updated to Declined.',
+                variant: 'danger',
+                details: [
+                  { label: 'Applicant', value: selectedApp.memberName },
+                  { label: 'Role', value: selectedApp.opportunityTitle },
+                  { label: 'Status', value: 'Declined' },
+                ],
+              });
             } catch (err: any) {
               console.error('Reject error:', err);
               Alert.alert('Error', err.message || 'Could not reject application.');
@@ -492,7 +537,16 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
                 setReviewModalVisible(false);
                 setSelectedApp(null);
               }
-              Alert.alert('Deleted', 'Application removed successfully.');
+              setSuccessModal({
+                visible: true,
+                title: 'Application Deleted',
+                message: 'The application has been removed.',
+                variant: 'danger',
+                details: [
+                  { label: 'Applicant', value: app.memberName },
+                  { label: 'Role', value: app.opportunityTitle },
+                ],
+              });
             } catch (err: any) {
               console.error('Delete application error:', err);
               Alert.alert('Error', err?.message || 'Could not delete application.');
@@ -512,7 +566,15 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
       setOpportunities(prev =>
         prev.map(o => (o.id === opp.id ? { ...o, status: newStatus } : o))
       );
-      Alert.alert('Updated', `Opportunity marked as ${newStatus}.`);
+      setSuccessModal({
+        visible: true,
+        title: 'Opportunity Updated!',
+        message: `Ministry opportunity has been marked as ${newStatus === 'approved' ? 'Published' : 'Closed'}.`,
+        details: [
+          { label: 'Role', value: opp.title },
+          { label: 'Status', value: newStatus === 'approved' ? 'Published' : 'Closed' },
+        ],
+      });
     } catch (err) {
       console.error('Error updating opp status:', err);
       Alert.alert('Error', 'Could not update opportunity status.');
@@ -532,7 +594,13 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
             try {
               await JobCircleService.deleteOpportunity(churchId, opp.id);
               setOpportunities(prev => prev.filter(o => o.id !== opp.id));
-              Alert.alert('Deleted', 'Ministry opportunity removed successfully.');
+              setSuccessModal({
+                visible: true,
+                title: 'Opportunity Deleted',
+                message: 'The ministry opportunity has been removed.',
+                variant: 'danger',
+                details: [{ label: 'Role', value: opp.title }],
+              });
             } catch (err: any) {
               console.error('Error deleting opp:', err);
               Alert.alert('Error', err?.message || 'Could not delete opportunity.');
@@ -1626,6 +1694,15 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
         visible={!!resumeDocToView}
         doc={resumeDocToView}
         onClose={() => setResumeDocToView(null)}
+      />
+
+      <JobCircleSuccessModal
+        visible={successModal.visible}
+        title={successModal.title}
+        message={successModal.message}
+        variant={successModal.variant}
+        details={successModal.details}
+        onClose={() => setSuccessModal((prev) => ({ ...prev, visible: false }))}
       />
     </View>
   );

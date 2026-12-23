@@ -38,6 +38,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { Colors } from '../../theme/Theme';
 import JobCircleService from '../../services/JobCircleService';
 import NotificationService from '../../services/NotificationService';
+import JobCircleSuccessModal from '../../components/JobCircleSuccessModal';
 import { JobOpportunity, AttachmentInfo } from '../../types/jobCircle';
 
 interface OpportunityDetailScreenProps {
@@ -76,6 +77,7 @@ export default function OpportunityDetailScreen({ navigation, route }: Opportuni
   const [applicationMessage, setApplicationMessage] = useState('');
   const [selectedFile, setSelectedFile] = useState<{ uri: string; name: string; mimeType?: string; size?: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [successModalVisible, setSuccessModalVisible] = useState(false);
   const [hasApplied, setHasApplied] = useState(false);
 
   const [userApplication, setUserApplication] = useState<any>(null);
@@ -198,7 +200,7 @@ export default function OpportunityDetailScreen({ navigation, route }: Opportuni
       setHasApplied(true);
       setApplyModalVisible(false);
       await checkIfAlreadyApplied();
-      Alert.alert('Application Submitted', 'Your ministry application and attachments have been received! The ministry team will review your calling.');
+      setSuccessModalVisible(true);
     } catch (err: any) {
       console.error('Submit application error:', err);
       Alert.alert('Submission Error', err.message || 'Could not submit application. Please try again.');
@@ -623,6 +625,18 @@ export default function OpportunityDetailScreen({ navigation, route }: Opportuni
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <JobCircleSuccessModal
+        visible={successModalVisible}
+        title="Application Submitted!"
+        message="Your ministry application and attachments have been received. The ministry team will review your calling."
+        details={[
+          { label: 'Role', value: opportunity.title },
+          { label: 'Status', value: 'Under Review' },
+        ]}
+        buttonText="Got It"
+        onClose={() => setSuccessModalVisible(false)}
+      />
     </View>
   );
 }

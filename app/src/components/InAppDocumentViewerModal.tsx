@@ -105,45 +105,47 @@ export default function InAppDocumentViewerModal({
         style={[
           styles.container,
           {
-            backgroundColor: isDark ? '#09090B' : '#F8FAFC',
-            paddingTop: insets.top,
+            backgroundColor: '#EDE8DC',
             paddingBottom: insets.bottom,
           },
         ]}
       >
-        {/* In-App Viewer Top Header */}
+        {/* In-App Viewer Top Header (Standardized Navy Hero) */}
         <View
           style={[
             styles.header,
             {
-              backgroundColor: isDark ? '#18181B' : '#FFFFFF',
-              borderBottomColor: isDark ? '#27272A' : '#E2E8F0',
+              backgroundColor: '#1a2d5a',
+              borderBottomColor: 'rgba(255,255,255,0.12)',
+              paddingTop: Math.max(insets.top, 8) + 6,
+              borderBottomLeftRadius: 18,
+              borderBottomRightRadius: 18,
             },
           ]}
         >
           <TouchableOpacity
             style={[
               styles.closeBtn,
-              { backgroundColor: isDark ? '#27272A' : '#F1F5F9' },
+              { backgroundColor: 'rgba(255,255,255,0.14)' },
             ]}
             onPress={onClose}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             activeOpacity={0.7}
           >
-            <X size={20} color={isDark ? '#FFFFFF' : '#0F172A'} strokeWidth={2.4} />
+            <X size={20} color="#FFFFFF" strokeWidth={2.4} />
           </TouchableOpacity>
 
           <View style={styles.titleWrap}>
             <View style={styles.titleRow}>
               <FileText
                 size={16}
-                color={isDark ? '#38BDF8' : '#2563EB'}
+                color="#C9A84C"
                 style={{ marginRight: 6 }}
               />
               <Text
                 style={[
                   styles.titleText,
-                  { color: isDark ? '#FFFFFF' : '#0F172A' },
+                  { color: '#FFFFFF' },
                 ]}
                 numberOfLines={1}
               >
@@ -153,7 +155,7 @@ export default function InAppDocumentViewerModal({
             <Text
               style={[
                 styles.subtitleText,
-                { color: isDark ? '#A1A1AA' : '#64748B' },
+                { color: 'rgba(255,255,255,0.75)' },
               ]}
               numberOfLines={1}
             >
@@ -164,7 +166,7 @@ export default function InAppDocumentViewerModal({
           <TouchableOpacity
             style={[
               styles.actionBtn,
-              { backgroundColor: isDark ? '#27272A' : '#F1F5F9' },
+              { backgroundColor: '#C9A84C' },
             ]}
             onPress={handleDownloadOrShare}
             disabled={downloading}
@@ -172,12 +174,12 @@ export default function InAppDocumentViewerModal({
             activeOpacity={0.7}
           >
             {downloading ? (
-              <ActivityIndicator size="small" color={isDark ? '#38BDF8' : '#2563EB'} />
+              <ActivityIndicator size="small" color="#1a2d5a" />
             ) : (
               <Download
                 size={18}
-                color={isDark ? '#38BDF8' : '#2563EB'}
-                strokeWidth={2.2}
+                color="#1a2d5a"
+                strokeWidth={2.4}
               />
             )}
           </TouchableOpacity>
@@ -219,7 +221,7 @@ export default function InAppDocumentViewerModal({
                 source={{ uri: webViewUri }}
                 style={[
                   styles.webView,
-                  { backgroundColor: isDark ? '#121214' : '#FFFFFF' },
+                  { backgroundColor: '#FFFFFF', borderRadius: 14 },
                 ]}
                 originWhitelist={['*']}
                 injectedJavaScript={injectedGviewCSS}
@@ -241,7 +243,7 @@ export default function InAppDocumentViewerModal({
                   <View
                     style={[
                       styles.loadingOverlay,
-                      { backgroundColor: isDark ? '#09090B' : '#F8FAFC' },
+                      { backgroundColor: '#EDE8DC' },
                     ]}
                   >
                     <ActivityIndicator size="large" color={isDark ? '#38BDF8' : '#2563EB'} />
