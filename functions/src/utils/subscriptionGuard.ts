@@ -91,6 +91,39 @@ export function isChurchSubscriptionActive(
   return data.isActive === true;
 }
 
+/**
+ * Evaluates whether a church has an active Matrimony subscription/license.
+ * Defaults to false so non-subscribed churches can view Matrimony features but cannot use them.
+ */
+export function isChurchMatrimonySubscribed(
+  data: Record<string, any> | null | undefined,
+  churchId?: string,
+  now: Date = new Date()
+): boolean {
+  if (churchId && SYSTEM_CHURCH_IDS.has(churchId)) return false;
+  if (!data) return false;
+
+  const matSub = (
+    data.matrimonySubscription && typeof data.matrimonySubscription === 'object'
+      ? data.matrimonySubscription
+      : null
+  ) as Record<string, any> | null;
+
+  if (!matSub) return false;
+
+  const status = typeof matSub.status === 'string' ? matSub.status.trim().toLowerCase() : '';
+  if (INACTIVE_STATUSES.has(status)) return false;
+
+  if (matSub.enabled !== true && status !== 'active') return false;
+
+  const validUntil = parseSubscriptionDate(matSub.validUntil);
+  if (validUntil && validUntil.getTime() < now.getTime()) {
+    return false;
+  }
+
+  return true;
+}
+
 export interface ChurchActiveCheckOptions {
   useCache?: boolean;
   cacheInactive?: boolean;

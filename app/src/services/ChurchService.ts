@@ -65,6 +65,12 @@ export interface ChurchDetails {
     validUntil?: string;
     plan?: string;
   };
+  matrimonySubscription?: {
+    enabled?: boolean;
+    status?: string;
+    plan?: string;
+    validUntil?: any;
+  };
   socialLinks?: {
     youtube?: string;
     facebook?: string;
@@ -95,6 +101,37 @@ export interface ChurchDetails {
   latitude?: number;
   longitude?: number;
   attendanceRadiusMeters?: number;
+}
+
+export function isChurchMatrimonySubscribed(
+  church: ChurchDetails | null | undefined,
+  now: Date = new Date()
+): boolean {
+  if (!church) return false;
+  const matSub = church.matrimonySubscription;
+  if (!matSub) return false;
+
+  const status = typeof matSub.status === 'string' ? matSub.status.trim().toLowerCase() : '';
+  if (['expired', 'inactive', 'cancelled', 'canceled', 'suspended'].includes(status)) {
+    return false;
+  }
+  if (matSub.enabled !== true && status !== 'active') {
+    return false;
+  }
+
+  const rawValid = matSub.validUntil;
+  if (rawValid) {
+    let validDate: Date | null = null;
+    if (rawValid instanceof Date) validDate = rawValid;
+    else if (typeof rawValid === 'string' || typeof rawValid === 'number') validDate = new Date(rawValid);
+    else if (typeof rawValid?.toDate === 'function') validDate = rawValid.toDate();
+    else if (typeof rawValid?.seconds === 'number') validDate = new Date(rawValid.seconds * 1000);
+    if (validDate && !Number.isNaN(validDate.getTime()) && validDate.getTime() < now.getTime()) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 class ChurchService {

@@ -5,6 +5,11 @@ export declare function parseSubscriptionDate(val: unknown): Date | null;
  * Preserves compatibility with legacy docs where `isActive` was omitted or stale after renewal.
  */
 export declare function isChurchSubscriptionActive(data: Record<string, any> | null | undefined, churchId?: string, now?: Date): boolean;
+/**
+ * Evaluates whether a church has an active Matrimony subscription/license.
+ * Defaults to false so non-subscribed churches can view Matrimony features but cannot use them.
+ */
+export declare function isChurchMatrimonySubscribed(data: Record<string, any> | null | undefined, churchId?: string, now?: Date): boolean;
 export interface ChurchActiveCheckOptions {
     useCache?: boolean;
     cacheInactive?: boolean;

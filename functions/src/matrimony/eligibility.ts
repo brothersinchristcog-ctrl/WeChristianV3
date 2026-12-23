@@ -1,5 +1,6 @@
 import { Firestore, getFirestore } from 'firebase-admin/firestore';
 import { CHURCHES_COLLECTION, DEFAULT_CHURCH_ID, MIN_MATRIMONY_AGE } from './constants.js';
+import { isChurchMatrimonySubscribed } from '../utils/subscriptionGuard.js';
 import { isMatrimonyBanned } from './store.js';
 
 export async function resolveMemberChurchContext(
@@ -152,6 +153,16 @@ export async function verifyRhemaMemberEligibility(
   }
 
   const churchId = String(m.churchId || m.primaryChurchId || resolvedChurchId || DEFAULT_CHURCH_ID).trim();
+
+  // Check church-level Matrimony subscription/license
+  const churchDocSnap = await db.collection(CHURCHES_COLLECTION).doc(churchId).get().catch(() => null);
+  const churchHasMatrimony = isChurchMatrimonySubscribed(
+    churchDocSnap?.exists ? churchDocSnap.data() : null,
+    churchId
+  );
+  if (!churchHasMatrimony) {
+    reasons.push('CHURCH_MATRIMONY_NOT_SUBSCRIBED');
+  }
 
   const age = computeAgeFromDob(m.dob);
   if (age === null) {

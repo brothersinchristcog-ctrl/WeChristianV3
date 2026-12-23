@@ -26,7 +26,10 @@ import {
 } from 'lucide-react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { AdminTabContext } from '../../context/AdminTabContext';
+import { useAuth } from '../../context/AuthContext';
 import { useChurch } from '../../context/ChurchContext';
+import { isChurchMatrimonySubscribed } from '../../services/ChurchService';
+import MatrimonySubscriptionGate from '../../modules/matrimony/components/MatrimonySubscriptionGate';
 import { useCareCellAdminTheme } from './care_cells/careCellTheme';
 import CachedImage from '../../components/CachedImage';
 import { getInstantMemory, loadWithInstantCache, makeScopedCacheKey } from '../../utils/instantCache';
@@ -55,7 +58,9 @@ const FILTER_TABS: { key: FilterTab; label: string }[] = [
 
 export default function AdminMatrimonyScreen({ navigation }: any) {
   const { goBack, setActiveTab } = useContext(AdminTabContext);
+  const { isPlatformSuperAdmin } = useAuth();
   const { activeChurch } = useChurch();
+  const hasMatrimonyAccess = isPlatformSuperAdmin || isChurchMatrimonySubscribed(activeChurch);
   const isFocused = useIsFocused();
   const {
     isDark,
@@ -406,6 +411,16 @@ export default function AdminMatrimonyScreen({ navigation }: any) {
       </TouchableOpacity>
     );
   };
+
+  if (!hasMatrimonyAccess) {
+    return (
+      <MatrimonySubscriptionGate
+        mode="admin"
+        churchName={activeChurch?.name}
+        onBack={handleBackPress}
+      />
+    );
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: screenBg }]}>

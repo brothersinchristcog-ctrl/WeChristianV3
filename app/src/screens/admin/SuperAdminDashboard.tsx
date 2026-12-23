@@ -8,7 +8,7 @@ import ChurchService, { ChurchDetails } from '../../services/ChurchService';
 import FirestoreService from '../../services/FirestoreService';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Plus, Shield, X, Image as ImageIcon, Search, Mail, Phone, Settings, Check, UploadCloud, ChevronLeft, Save, FileText, Music, Pencil, MapPin, AlertCircle, Trash2, User, Calendar, ChevronDown } from 'lucide-react-native';
+import { Plus, Shield, X, Image as ImageIcon, Search, Mail, Phone, Settings, Check, UploadCloud, ChevronLeft, Save, FileText, Music, Pencil, MapPin, AlertCircle, Trash2, User, Calendar, ChevronDown, HeartHandshake } from 'lucide-react-native';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -109,6 +109,40 @@ export default function SuperAdminDashboard({ navigation }: any) {
     const data = await ChurchService.getAllChurches();
     setChurches(data);
     setChurchesLoading(false);
+  };
+
+  const handleToggleMatrimonyLicense = async (church: ChurchDetails) => {
+    const currentlyEnabled = church.matrimonySubscription?.enabled === true;
+    const nextEnabled = !currentlyEnabled;
+    try {
+      await firestore().collection('churches').doc(church.id).set(
+        {
+          matrimonySubscription: {
+            enabled: nextEnabled,
+            status: nextEnabled ? 'active' : 'inactive',
+            updatedAt: firestore.FieldValue.serverTimestamp(),
+            updatedBy: auth().currentUser?.uid || 'platform_admin',
+          },
+        },
+        { merge: true }
+      );
+      setChurches((prev) =>
+        prev.map((c) =>
+          c.id === church.id
+            ? {
+                ...c,
+                matrimonySubscription: {
+                  ...c.matrimonySubscription,
+                  enabled: nextEnabled,
+                  status: nextEnabled ? 'active' : 'inactive',
+                },
+              }
+            : c
+        )
+      );
+    } catch (e: any) {
+      Alert.alert('Error', e?.message || 'Could not update Matrimony subscription.');
+    }
   };
 
   const fetchMasterSongs = async (forceRefresh = false) => {
@@ -986,15 +1020,54 @@ export default function SuperAdminDashboard({ navigation }: any) {
                       })()}
                     </View>
                     
-                    {/* Delete Church Button */}
-                    <TouchableOpacity 
-                      onPress={(e) => { e?.stopPropagation?.(); setDeleteTarget({ type: 'church', id: item.id, name: item.name }); }} 
-                      style={styles.churchDeleteBtn}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      activeOpacity={0.7}
-                    >
-                      <Trash2 size={16} color="#f4556b" />
-                    </TouchableOpacity>
+                    {/* Matrimony Subscription Toggle + Delete Church */}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <TouchableOpacity
+                        onPress={(e) => {
+                          e?.stopPropagation?.();
+                          handleToggleMatrimonyLicense(item);
+                        }}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 5,
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          borderRadius: 999,
+                          borderWidth: 1,
+                          backgroundColor: item.matrimonySubscription?.enabled
+                            ? 'rgba(47, 212, 128, 0.14)'
+                            : 'rgba(148, 163, 184, 0.14)',
+                          borderColor: item.matrimonySubscription?.enabled
+                            ? 'rgba(47, 212, 128, 0.45)'
+                            : 'rgba(148, 163, 184, 0.35)',
+                        }}
+                        activeOpacity={0.75}
+                      >
+                        <HeartHandshake
+                          size={13}
+                          color={item.matrimonySubscription?.enabled ? '#2fd480' : '#94a3b8'}
+                        />
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            fontWeight: '700',
+                            color: item.matrimonySubscription?.enabled ? '#2fd480' : '#94a3b8',
+                          }}
+                        >
+                          {item.matrimonySubscription?.enabled ? 'Matrimony ON' : 'Matrimony OFF'}
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity 
+                        onPress={(e) => { e?.stopPropagation?.(); setDeleteTarget({ type: 'church', id: item.id, name: item.name }); }} 
+                        style={styles.churchDeleteBtn}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        activeOpacity={0.7}
+                      >
+                        <Trash2 size={16} color="#f4556b" />
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 </TouchableOpacity>
               );
