@@ -4,6 +4,7 @@ import {
   View,
   Text,
   Modal,
+  StatusBar,
   TouchableOpacity,
   ScrollView,
   TextInput,
@@ -26,7 +27,7 @@ import {
   Check,
 } from 'lucide-react-native';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
-import { useAdminTheme } from '../../../../utils/adminThemeHelper';
+import { useCareCellAdminTheme } from '../../care_cells/careCellTheme';
 import KidsMinistryService from '../../../../services/KidsMinistryService';
 import { formatDateDisplay, toStandardDateString } from '../../../../utils/DateUtils';
 import {
@@ -119,7 +120,7 @@ export default function AdminSessionManagerModal({
     primaryText,
     secondaryText,
     borderColor,
-  } = useAdminTheme();
+  } = useCareCellAdminTheme();
 
   const [activeTab, setActiveTab] = useState<'create' | 'list'>('create');
   const [sessions, setSessions] = useState<KidsAttendanceSession[]>([]);
@@ -312,24 +313,40 @@ export default function AdminSessionManagerModal({
     );
   };
 
-  const activePillBg = isDark ? '#FFFFFF' : '#0F172A';
-  const activePillText = isDark ? '#000000' : '#FFFFFF';
+  const activePillBg = '#1a2d5a';
+  const activePillText = '#FFFFFF';
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: screenBg, paddingTop: insets.top }]}>
-        {/* Header */}
-        <View style={[styles.headerRow, { borderBottomColor: borderColor }]}>
-          <View>
-            <Text style={[styles.headerTitle, { color: primaryText }]}>
+      <View style={[styles.container, { backgroundColor: screenBg }]}>
+        <StatusBar barStyle="light-content" backgroundColor="#1a2d5a" />
+        {/* Header (Standardized Navy Hero) */}
+        <View
+          style={[
+            styles.headerRow,
+            {
+              backgroundColor: '#1a2d5a',
+              borderBottomColor: 'rgba(255,255,255,0.12)',
+              paddingTop: Math.max(insets.top, 8) + 6,
+              paddingBottom: 14,
+              borderBottomLeftRadius: 18,
+              borderBottomRightRadius: 18,
+            },
+          ]}
+        >
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={[styles.headerTitle, { color: '#FFFFFF', fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif' }]}>
               Program Attendance Sessions
             </Text>
-            <Text style={[styles.headerSub, { color: secondaryText }]}>
+            <Text style={[styles.headerSub, { color: 'rgba(255,255,255,0.75)' }]}>
               Create & manage independent attendance for any event
             </Text>
           </View>
-          <TouchableOpacity style={[styles.closeBtn, { backgroundColor: secondarySurface, borderColor }]} onPress={onClose}>
-            <X size={18} color={primaryText} />
+          <TouchableOpacity
+            style={[styles.closeBtn, { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.2)' }]}
+            onPress={onClose}
+          >
+            <X size={18} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
 
