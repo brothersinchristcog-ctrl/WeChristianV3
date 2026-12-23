@@ -11,11 +11,12 @@ import {
   Platform,
   Modal,
   Image,
+  StatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
-  ArrowLeft,
+  ChevronLeft,
   Briefcase,
   FileText,
   Send,
@@ -37,7 +38,7 @@ import storage from '@react-native-firebase/storage';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import { useAuth } from '../../../context/AuthContext';
 import { useChurch } from '../../../context/ChurchContext';
-import { useAdminTheme, createAdminThemedStyles } from '../../../utils/adminThemeHelper';
+import { useCareCellAdminTheme, createCareCellAdminStyles } from '../care_cells/careCellTheme';
 import JobCircleService from '../../../services/JobCircleService';
 import {
   JobOpportunity,
@@ -174,7 +175,7 @@ export default function AdminOpportunityEditor({ navigation, route }: AdminOppor
     primaryText,
     secondaryText,
     borderColor: adminBorderColor,
-  } = useAdminTheme();
+  } = useCareCellAdminTheme();
 
   const churchId = activeChurch?.id || 'rhema';
   const editingOpp = route.params?.opportunity;
@@ -716,44 +717,24 @@ export default function AdminOpportunityEditor({ navigation, route }: AdminOppor
 
   return (
     <View style={[styles.container, { backgroundColor: screenBg }]}>
-      {/* ── HERO HEADER ── */}
-      <View
-        style={[
-          styles.hero,
-          {
-            backgroundColor: isDark ? '#000000' : '#FFFFFF',
-            borderBottomWidth: 1,
-            borderBottomColor: isDark ? '#27272A' : '#E2E8F0',
-            paddingTop: Math.max(insets.top, 8),
-            paddingBottom: 14,
-          },
-        ]}
-      >
-        <View style={styles.heroRow}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={[styles.circularBackBtn, { borderColor: isDark ? '#3F3F46' : '#E2E8F0', backgroundColor: isDark ? '#18181B' : '#FFFFFF' }]}
-            activeOpacity={0.7}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <ArrowLeft size={22} color={isDark ? '#FFFFFF' : '#000000'} strokeWidth={2.2} />
-          </TouchableOpacity>
-
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
-            <Text
-              style={[
-                styles.heroTitle,
-                {
-                  color: isDark ? '#FFFFFF' : '#0F172A',
-                  fontFamily: SERIF,
-                },
-              ]}
-              numberOfLines={1}
+      <StatusBar barStyle="light-content" backgroundColor="#1a2d5a" />
+      {/* ── HERO HEADER (Standardized Navy Hero matching other Admin screens) ── */}
+      <View style={[styles.hero, { paddingTop: Math.max(insets.top, 8) + 8 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, paddingRight: 4 }}>
+            <TouchableOpacity
+              onPress={() => navigation.goBack()}
+              style={{ flexDirection: 'row', alignItems: 'center' }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
+              <ChevronLeft size={20} color="#fff" style={{ marginLeft: -6, marginRight: 2 }} />
+              <Text style={{ color: '#fff', fontSize: 14, fontWeight: '600' }}>Back</Text>
+            </TouchableOpacity>
+            <Text style={[styles.heroTitle, { marginHorizontal: 8, opacity: 0.4 }]}>|</Text>
+            <Text style={[styles.heroTitle, { flexShrink: 1 }]} numberOfLines={1}>
               {editingOpp ? 'Edit Opportunity' : 'New Opportunity'}
             </Text>
           </View>
-          <View style={{ width: 40 }} />
         </View>
       </View>
 
@@ -1715,25 +1696,24 @@ export default function AdminOpportunityEditor({ navigation, route }: AdminOppor
   );
 }
 
-const styles = createAdminThemedStyles(
+const styles = createCareCellAdminStyles(
   StyleSheet.create({
-    container: { flex: 1 },
-    hero: { paddingBottom: 6 },
-    heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
-    circularBackBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      borderWidth: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.05,
-      shadowRadius: 2,
-      elevation: 2,
+    container: { flex: 1, backgroundColor: '#EDE8DC' },
+    hero: {
+      backgroundColor: '#1a2d5a',
+      borderBottomLeftRadius: 18,
+      borderBottomRightRadius: 18,
+      paddingHorizontal: 16,
+      paddingBottom: 14,
+      marginBottom: 8,
     },
-    heroTitle: { fontSize: 20, fontWeight: '800', textAlign: 'center', letterSpacing: -0.4 },
+    heroTitle: {
+      color: '#fff',
+      fontSize: 20,
+      fontFamily: SERIF,
+      fontWeight: '600',
+      letterSpacing: -0.5,
+    },
     scrollContent: { padding: 16 },
 
     // Section Cards
