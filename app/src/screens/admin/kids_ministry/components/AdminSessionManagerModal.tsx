@@ -4,6 +4,7 @@ import {
   View,
   Text,
   Modal,
+  Platform,
   StatusBar,
   TouchableOpacity,
   ScrollView,
