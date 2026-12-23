@@ -205,6 +205,7 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
 
   // In-App Resume / Document Viewer Modal State
   const [resumeDocToView, setResumeDocToView] = useState<{ url: string; name: string; mimeType?: string } | null>(null);
+  const [reopenReviewAfterDoc, setReopenReviewAfterDoc] = useState(false);
   const [successModal, setSuccessModal] = useState<{
     visible: boolean;
     title: string;
@@ -212,6 +213,21 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
     variant?: 'success' | 'danger';
     details?: JobCircleSuccessDetail[];
   }>({ visible: false, title: '', message: '' });
+
+  const openSuccessModal = (payload: {
+    title: string;
+    message: string;
+    variant?: 'success' | 'danger';
+    details?: JobCircleSuccessDetail[];
+  }) => {
+    setReviewModalVisible(false);
+    setScheduleModalVisible(false);
+    setTimeout(() => {
+      if (mountedRef.current) {
+        setSuccessModal({ visible: true, ...payload });
+      }
+    }, 180);
+  };
 
   const lastHandledAppDeepLinkRef = useRef<string>('');
 
@@ -334,8 +350,7 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
                 prev.map(a => (a.id === selectedApp.id ? { ...a, status: 'under_review', adminNotes: adminNotes.trim() } : a))
               );
               setSelectedApp(prev => (prev ? { ...prev, status: 'under_review', adminNotes: adminNotes.trim() } : null));
-              setSuccessModal({
-                visible: true,
+              openSuccessModal({
                 title: 'Status Updated!',
                 message: 'Application has been marked as Under Review.',
                 details: [
@@ -410,9 +425,7 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
             }
           : null
       );
-      setScheduleModalVisible(false);
-      setSuccessModal({
-        visible: true,
+      openSuccessModal({
         title: 'Interview Scheduled!',
         message: 'The interview has been scheduled and the applicant has been notified.',
         details: [
@@ -452,8 +465,7 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
                 prev.map(a => (a.id === selectedApp.id ? { ...a, status: 'selected', adminNotes: adminNotes.trim() } : a))
               );
               setSelectedApp(prev => (prev ? { ...prev, status: 'selected', adminNotes: adminNotes.trim() } : null));
-              setSuccessModal({
-                visible: true,
+              openSuccessModal({
                 title: 'Candidate Appointed!',
                 message: `${selectedApp.memberName} has been appointed to the ministry team.`,
                 details: [
@@ -497,8 +509,7 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
                 prev.map(a => (a.id === selectedApp.id ? { ...a, status: 'rejected', adminNotes: adminNotes.trim() } : a))
               );
               setSelectedApp(prev => (prev ? { ...prev, status: 'rejected', adminNotes: adminNotes.trim() } : null));
-              setSuccessModal({
-                visible: true,
+              openSuccessModal({
                 title: 'Application Updated',
                 message: 'Application status has been updated to Declined.',
                 variant: 'danger',
@@ -1410,13 +1421,16 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
                           backgroundColor: isDark ? '#1E293B' : '#EFF6FF',
                         },
                       ]}
-                      onPress={() =>
-                        setResumeDocToView({
+                      onPress={() => {
+                        const docPayload = {
                           url: selectedApp.resumeAttachment!.url,
                           name: selectedApp.resumeAttachment!.fileName || 'Resume.pdf',
                           mimeType: selectedApp.resumeAttachment!.mimeType || 'application/pdf',
-                        })
-                      }
+                        };
+                        setReopenReviewAfterDoc(true);
+                        setReviewModalVisible(false);
+                        setTimeout(() => setResumeDocToView(docPayload), 180);
+                      }}
                       activeOpacity={0.8}
                     >
                       <FileText size={18} color={isDark ? '#60A5FA' : '#1a2d5a'} />
@@ -1693,7 +1707,13 @@ export default function AdminJobCircleDashboard({ navigation, routeParams }: Adm
       <InAppDocumentViewerModal
         visible={!!resumeDocToView}
         doc={resumeDocToView}
-        onClose={() => setResumeDocToView(null)}
+        onClose={() => {
+          setResumeDocToView(null);
+          if (reopenReviewAfterDoc) {
+            setReopenReviewAfterDoc(false);
+            setTimeout(() => setReviewModalVisible(true), 180);
+          }
+        }}
       />
 
       <JobCircleSuccessModal

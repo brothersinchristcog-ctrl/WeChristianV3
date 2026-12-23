@@ -200,7 +200,7 @@ export default function OpportunityDetailScreen({ navigation, route }: Opportuni
       setHasApplied(true);
       setApplyModalVisible(false);
       await checkIfAlreadyApplied();
-      setSuccessModalVisible(true);
+      setTimeout(() => setSuccessModalVisible(true), 180);
     } catch (err: any) {
       console.error('Submit application error:', err);
       Alert.alert('Submission Error', err.message || 'Could not submit application. Please try again.');
