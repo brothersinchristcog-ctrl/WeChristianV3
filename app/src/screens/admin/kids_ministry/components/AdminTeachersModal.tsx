@@ -35,7 +35,7 @@ import {
   KidsClassTier,
   KidsTeacherRole,
 } from '../../../../types/KidsMinistryTypes';
-import { useAdminTheme } from '../../../../utils/adminThemeHelper';
+import { useCareCellAdminTheme } from '../../care_cells/careCellTheme';
 
 interface AdminTeachersModalProps {
   visible: boolean;
@@ -62,7 +62,7 @@ export default function AdminTeachersModal({
     primaryText,
     secondaryText,
     barStyle,
-  } = useAdminTheme();
+  } = useCareCellAdminTheme();
 
   const borderColor = isDark ? '#3F3F46' : '#CBD5E1';
   const activePillBg = isDark ? '#FFFFFF' : '#0F172A';

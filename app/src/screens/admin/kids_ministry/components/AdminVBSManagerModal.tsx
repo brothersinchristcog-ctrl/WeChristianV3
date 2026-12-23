@@ -26,7 +26,7 @@ import {
 } from 'lucide-react-native';
 import { KidsVBSEventRecord, KidsVBSHouse } from '../../../../types/KidsMinistryTypes';
 import KidsMinistryService from '../../../../services/KidsMinistryService';
-import { useAdminTheme } from '../../../../utils/adminThemeHelper';
+import { useCareCellAdminTheme } from '../../care_cells/careCellTheme';
 
 interface Props {
   visible: boolean;
@@ -59,7 +59,7 @@ export default function AdminVBSManagerModal({
     primaryText,
     secondaryText,
     barStyle,
-  } = useAdminTheme();
+  } = useCareCellAdminTheme();
   const borderColor = isDark ? '#3F3F46' : '#CBD5E1';
   const activePillBg = isDark ? '#FFFFFF' : '#0F172A';
   const activePillText = isDark ? '#000000' : '#FFFFFF';

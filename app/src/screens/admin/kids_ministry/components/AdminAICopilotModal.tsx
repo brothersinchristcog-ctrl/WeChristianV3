@@ -28,7 +28,7 @@ import {
 import KidsAIService, { AIGeneratedLessonPlan } from '../../../../services/KidsAIService';
 import KidsMinistryService from '../../../../services/KidsMinistryService';
 import { KidsClassTier, KidsQuiz, KidsBibleStory } from '../../../../types/KidsMinistryTypes';
-import { useAdminTheme } from '../../../../utils/adminThemeHelper';
+import { useCareCellAdminTheme } from '../../care_cells/careCellTheme';
 import BibleReferencePickerModal, { BiblePickerResult } from '../../quiz/BibleReferencePickerModal';
 
 interface Props {
@@ -65,7 +65,7 @@ export default function AdminAICopilotModal({
     primaryText,
     secondaryText,
     barStyle,
-  } = useAdminTheme();
+  } = useCareCellAdminTheme();
 
   const borderColor = isDark ? '#3F3F46' : '#CBD5E1';
   const activePillBg = isDark ? '#FFFFFF' : '#0F172A';

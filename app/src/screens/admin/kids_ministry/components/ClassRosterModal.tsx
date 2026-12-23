@@ -30,7 +30,7 @@ import {
   UserPlus,
 } from 'lucide-react-native';
 import { useAuth } from '../../../../context/AuthContext';
-import { useAdminTheme } from '../../../../utils/adminThemeHelper';
+import { useCareCellAdminTheme } from '../../care_cells/careCellTheme';
 import KidsMinistryService from '../../../../services/KidsMinistryService';
 import { ChildRecord, KidsClassRecord, KidsClassTier } from '../../../../types/KidsMinistryTypes';
 import TeacherEnrollChildModal from '../../../kids_ministry/components/TeacherEnrollChildModal';
@@ -54,7 +54,7 @@ export default function ClassRosterModal({
   onClose,
   onRosterUpdated,
 }: ClassRosterModalProps) {
-  const { isDark, cardSurface, secondarySurface, primaryText, secondaryText } = useAdminTheme();
+  const { isDark, cardSurface, secondarySurface, primaryText, secondaryText } = useCareCellAdminTheme();
   const borderColor = isDark ? '#3F3F46' : '#CBD5E1';
   const { member } = useAuth();
   const [transferringChild, setTransferringChild] = useState<ChildRecord | null>(null);

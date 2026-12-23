@@ -31,7 +31,7 @@ import {
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import KidsMinistryService from '../../../../services/KidsMinistryService';
 import { KidsClassRecord, KidsClassTier } from '../../../../types/KidsMinistryTypes';
-import { useAdminTheme } from '../../../../utils/adminThemeHelper';
+import { useCareCellAdminTheme } from '../../care_cells/careCellTheme';
 
 interface EditClassModalProps {
   visible: boolean;
@@ -70,7 +70,7 @@ export default function EditClassModal({
     secondaryText,
     borderColor,
     barStyle,
-  } = useAdminTheme();
+  } = useCareCellAdminTheme();
   const placeholderColor = isDark ? '#6B7280' : '#94A3B8';
   const amberAccent = isDark ? '#FBBF24' : '#D97706';
   const blueAccent = isDark ? '#60A5FA' : '#2563EB';

@@ -31,7 +31,7 @@ import {
   Trash2,
 } from 'lucide-react-native';
 import { ChildRecord, resolveChildConsentInfo } from '../../../../types/KidsMinistryTypes';
-import { useAdminTheme } from '../../../../utils/adminThemeHelper';
+import { useCareCellAdminTheme } from '../../care_cells/careCellTheme';
 import { formatDateDisplay } from '../../../../utils/DateUtils';
 
 interface Props {
@@ -86,7 +86,7 @@ export default function ChildProfileDetailModal({
     secondaryText,
     borderColor,
     barStyle,
-  } = useAdminTheme();
+  } = useCareCellAdminTheme();
 
   if (!child) return null;
 

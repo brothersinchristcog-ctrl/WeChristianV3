@@ -30,7 +30,7 @@ import {
   KidsTeacherRecord,
   KidsTeacherAttendanceRecord,
 } from '../../../../types/KidsMinistryTypes';
-import { useAdminTheme } from '../../../../utils/adminThemeHelper';
+import { useCareCellAdminTheme } from '../../care_cells/careCellTheme';
 
 interface Props {
   visible: boolean;
@@ -59,7 +59,7 @@ export default function AdminKidsReportsModal({
     primaryText,
     secondaryText,
     barStyle,
-  } = useAdminTheme();
+  } = useCareCellAdminTheme();
   const borderColor = isDark ? '#3F3F46' : '#CBD5E1';
   const activePillBg = isDark ? '#FFFFFF' : '#0F172A';
   const activePillText = isDark ? '#000000' : '#FFFFFF';

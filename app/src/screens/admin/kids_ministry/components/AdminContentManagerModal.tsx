@@ -44,7 +44,7 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import KidsMinistryService from '../../../../services/KidsMinistryService';
-import { useAdminTheme } from '../../../../utils/adminThemeHelper';
+import { useCareCellAdminTheme } from '../../care_cells/careCellTheme';
 import {
   KidsBibleStory,
   KidsQuiz,
@@ -89,7 +89,7 @@ export default function AdminContentManagerModal({
     primaryText,
     secondaryText,
     barStyle,
-  } = useAdminTheme();
+  } = useCareCellAdminTheme();
 
   const borderColor = isDark ? '#3F3F46' : '#CBD5E1';
   const insets = useSafeAreaInsets();
