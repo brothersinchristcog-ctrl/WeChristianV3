@@ -39,7 +39,7 @@ import {
   getRecommendedClassTier,
   toIsoDateString,
 } from '../../../types/KidsMinistryTypes';
-import { useAdminTheme } from '../../../utils/adminThemeHelper';
+import { useCareCellAdminTheme } from '../../admin/care_cells/careCellTheme';
 
 interface Props {
   visible: boolean;
@@ -76,7 +76,7 @@ export default function TeacherEnrollChildModal({
     secondaryText,
     borderColor,
     barStyle,
-  } = useAdminTheme();
+  } = useCareCellAdminTheme();
 
   const insets = useSafeAreaInsets();
   const safeTop = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 44) + 6;
@@ -362,23 +362,35 @@ export default function TeacherEnrollChildModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={handleResetAndClose}>
-      <View style={[styles.container, { backgroundColor: screenBg, paddingTop: safeTop }]}>
-        <StatusBar barStyle={barStyle} backgroundColor={screenBg} />
+      <View style={[styles.container, { backgroundColor: screenBg }]}>
+        <StatusBar barStyle="light-content" backgroundColor="#1a2d5a" />
 
-        {/* Header */}
-        <View style={[styles.headerRow, { borderBottomColor: borderColor }]}>
+        {/* Header (Standardized Navy Hero) */}
+        <View
+          style={[
+            styles.headerRow,
+            {
+              backgroundColor: '#1a2d5a',
+              borderBottomColor: 'rgba(255,255,255,0.12)',
+              paddingTop: safeTop + 6,
+              paddingBottom: 14,
+              borderBottomLeftRadius: 18,
+              borderBottomRightRadius: 18,
+            },
+          ]}
+        >
           <TouchableOpacity
             onPress={handleResetAndClose}
-            style={[styles.closeBtn, { backgroundColor: secondarySurface }]}
+            style={[styles.closeBtn, { backgroundColor: 'rgba(255,255,255,0.14)' }]}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <X size={20} color={primaryText} />
+            <X size={20} color="#FFFFFF" />
           </TouchableOpacity>
           <View style={styles.headerTitles}>
-            <Text style={[styles.titleSerif, { color: primaryText }]} numberOfLines={1} adjustsFontSizeToFit>
+            <Text style={[styles.titleSerif, { color: '#FFFFFF' }]} numberOfLines={1} adjustsFontSizeToFit>
               Teacher Child Enrollment
             </Text>
-            <Text style={[styles.subtitle, { color: secondaryText }]} numberOfLines={1}>
+            <Text style={[styles.subtitle, { color: 'rgba(255,255,255,0.75)' }]} numberOfLines={1}>
               Syncs Automatically to Household Directory & Kids Ministry
             </Text>
           </View>
