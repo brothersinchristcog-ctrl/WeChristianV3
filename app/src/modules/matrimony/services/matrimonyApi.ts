@@ -384,11 +384,37 @@ function isTransientCallableError(err: any): boolean {
 let cachedTokenPromise: Promise<string | null> | null = null;
 let cachedTokenValue: { uid: string; token: string; fetchedAt: number } | null = null;
 
+async function waitForCurrentUser(timeoutMs = 1500) {
+  if (auth().currentUser) return auth().currentUser;
+  return new Promise<ReturnType<typeof auth>['currentUser']>((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        unsub();
+        resolve(auth().currentUser);
+      }
+    }, timeoutMs);
+    const unsub = auth().onAuthStateChanged((u) => {
+      if (!settled && u) {
+        settled = true;
+        clearTimeout(timer);
+        unsub();
+        resolve(u);
+      }
+    });
+  });
+}
+
 async function getAuthIdToken(forceRefresh = false): Promise<string | null> {
-  const currentUser = auth().currentUser;
-  if (!currentUser) return null;
-  if (
-    !forceRefresh &&
+  const currentUser = await waitForCurrentUser();
+  if (!currentUser) {
+    cachedTokenValue = null;
+    return null;
+  }
+  if (forceRefresh) {
+    cachedTokenValue = null;
+  } else if (
     cachedTokenValue &&
     cachedTokenValue.uid === currentUser.uid &&
     Date.now() - cachedTokenValue.fetchedAt < 30_000

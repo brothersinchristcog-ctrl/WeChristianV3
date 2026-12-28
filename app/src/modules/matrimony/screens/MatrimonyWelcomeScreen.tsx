@@ -36,6 +36,8 @@ const REASON_LABELS: Record<string, string> = {
   OUTSIDE_RHEMA_SCOPE: 'We Christian Matrimony is currently available only to church members.',
   DOB_MISSING_OR_INVALID: 'Please update your Date of Birth in your Church Profile to verify age eligibility.',
   UNDER_MINIMUM_AGE: 'Members must be at least 18 years old to join We Christian Matrimony.',
+  CHURCH_MATRIMONY_NOT_SUBSCRIBED:
+    'Your church has not subscribed to We Christian Matrimony yet. Please ask your church admin to activate the Matrimony subscription.',
   MATRIMONY_ACCESS_REVOKED:
     'Your We Christian Matrimony profile is currently inactive. You cannot access Matrimony features until Church Administration reactivates your profile. You can continue using all other We Christian app features.',
 };
@@ -151,15 +153,19 @@ export default function MatrimonyWelcomeScreen({ navigation, route }: any) {
     navigation.navigate('MatrimonyBasicDetails', { initialData: patchedData, draftData });
   };
 
-  return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]} edges={['top']}>
-      <StatusBar barStyle={colors.barStyle} backgroundColor={colors.bg} />
+  const headerBg = isDark ? '#000000' : '#FFFFFF';
+  const headerTextColor = isDark ? '#FFFFFF' : '#0F172A';
+  const pageBg = isDark ? '#000000' : '#F8FAFC';
 
-      <View style={styles.header}>
+  return (
+    <SafeAreaView style={[styles.container, { backgroundColor: pageBg }]} edges={['top']}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={headerBg} />
+
+      <View style={[styles.header, { backgroundColor: headerBg }]}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <ChevronLeft size={26} color={colors.text} />
+          <ChevronLeft size={26} color={headerTextColor} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.text, fontFamily, fontSize: scaleFont(18) }]}>
+        <Text style={[styles.headerTitle, { color: headerTextColor, fontFamily, fontSize: scaleFont(18) }]}>
           {data?.eligible && data?.profile ? 'Create Profile' : 'Eligibility'}
         </Text>
         <View style={{ width: 32 }} />
