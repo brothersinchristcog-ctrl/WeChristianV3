@@ -1060,7 +1060,7 @@ export const checkYouTubeLive = onSchedule({ schedule: '*/15 * * * *', maxInstan
 export * from './payments.js';
 export * from './checkPaymentStatus.js';
 export * from './notifications.js';
-export { createRazorpayOrderV4, razorpayWebhookV1, createRazorpayDonationOrderV6, verifyRazorpayDonationV6, verifyRazorpaySubscriptionV3 } from './razorpay.js';
+export { createRazorpayOrderV4, razorpayWebhookV1, createRazorpayDonationOrderV6, verifyRazorpayDonationV6, verifyRazorpaySubscriptionV3, createChurchMatrimonyOrder, verifyChurchMatrimonySubscription, } from './razorpay.js';
 export * from './subscriptionCron.js';
 export * from './verseBackgrounds.js';
 export * from './vouchers.js';

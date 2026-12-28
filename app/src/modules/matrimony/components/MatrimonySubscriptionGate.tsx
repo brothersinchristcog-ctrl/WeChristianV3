@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
   Platform,
   ScrollView,
   StatusBar,
@@ -10,8 +12,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import functions from '@react-native-firebase/functions';
+import firestore from '@react-native-firebase/firestore';
+import RazorpayCheckout from 'react-native-razorpay';
 import {
   Bell,
+  CheckCircle2,
   ChevronLeft,
   Crown,
   Heart,
@@ -23,12 +29,18 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react-native';
+import { useAuth } from '../../../context/AuthContext';
+import { useChurch } from '../../../context/ChurchContext';
 
 interface MatrimonySubscriptionGateProps {
   mode?: 'member' | 'admin';
   churchName?: string;
   onBack?: () => void;
+  onSubscribed?: () => void;
 }
+
+const DEFAULT_MONTHLY_INR = 299;
+const DEFAULT_ANNUAL_INR = 1999;
 
 const MATRIMONY_FEATURES = [
   {
@@ -93,9 +105,43 @@ export default function MatrimonySubscriptionGate({
   mode = 'member',
   churchName,
   onBack,
+  onSubscribed,
 }: MatrimonySubscriptionGateProps) {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
+  const { user, member } = useAuth();
+  const { activeChurch, setChurchId } = useChurch();
+
+  const [selectedPlan, setSelectedPlan] = useState<'annual' | 'monthly'>('annual');
+  const [monthlyPriceInr, setMonthlyPriceInr] = useState<number>(DEFAULT_MONTHLY_INR);
+  const [annualPriceInr, setAnnualPriceInr] = useState<number>(DEFAULT_ANNUAL_INR);
+  const [processing, setProcessing] = useState<boolean>(false);
+
+  const resolvedChurchId = activeChurch?.id || member?.churchId || '';
+  const resolvedChurchName = churchName || activeChurch?.name || 'your church';
+  const activeAmountInr = selectedPlan === 'annual' ? annualPriceInr : monthlyPriceInr;
+
+  useEffect(() => {
+    let mounted = true;
+    firestore()
+      .collection('platform_config')
+      .doc('matrimony_subscription')
+      .get()
+      .then((snap) => {
+        if (!mounted || !snap.exists) return;
+        const data = snap.data() || {};
+        const monthly = Number(data.monthlyPriceInr);
+        const annual = Number(data.annualPriceInr);
+        if (Number.isFinite(monthly) && monthly >= 1) setMonthlyPriceInr(Math.round(monthly));
+        if (Number.isFinite(annual) && annual >= 1) setAnnualPriceInr(Math.round(annual));
+      })
+      .catch(() => {
+        // Fallback to default pricing silently
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const handleBack = () => {
     if (onBack) {
@@ -107,11 +153,106 @@ export default function MatrimonySubscriptionGate({
     }
   };
 
-  const handleOpenSubscription = () => {
+  const handleSubscribe = async () => {
+    if (processing) return;
+    if (!user) {
+      Alert.alert('Sign In Required', 'Please sign in before subscribing to WeChristian Matrimony.');
+      return;
+    }
+    if (!resolvedChurchId) {
+      Alert.alert('Church Required', 'Please select your church before activating a Matrimony subscription.');
+      return;
+    }
+
+    setProcessing(true);
     try {
-      navigation.navigate('Subscription');
-    } catch {
-      // Non-fatal if route isn't reachable from nested navigator
+      const createOrderFn = functions().httpsCallable('createChurchMatrimonyOrder');
+      const orderRes = await createOrderFn({
+        churchId: resolvedChurchId,
+        planId: selectedPlan,
+      });
+
+      const orderData = (orderRes.data || {}) as any;
+      if (!orderData.orderId || !orderData.keyId) {
+        throw new Error('Could not initialize payment order. Please try again.');
+      }
+
+      const prefillName = member?.firstName
+        ? `${member.firstName} ${member.lastName || ''}`.trim()
+        : user?.displayName || '';
+
+      const options = {
+        description: `Matrimony Platform (${selectedPlan === 'annual' ? 'Annual' : 'Monthly'}) - ${resolvedChurchName}`,
+        image: activeChurch?.theme?.logoUrl || 'https://cdn-icons-png.flaticon.com/512/8662/8662584.png',
+        currency: orderData.currency || 'INR',
+        key: orderData.keyId,
+        amount: orderData.amount || activeAmountInr * 100,
+        name: 'WeChristian Matrimony',
+        order_id: orderData.orderId,
+        prefill: {
+          email: user?.email || '',
+          contact: user?.phoneNumber || member?.phone || '',
+          name: prefillName,
+        },
+        theme: { color: '#1a2d5a' },
+      };
+
+      let paymentData: any;
+      try {
+        paymentData = await RazorpayCheckout.open(options);
+      } catch (payErr: any) {
+        const desc = typeof payErr?.description === 'string' ? payErr.description : '';
+        const isCancelled =
+          (payErr?.code === 0 || payErr?.code === 2) &&
+          (desc.toLowerCase().includes('cancel') || desc.includes('payment_authentication'));
+        if (!isCancelled) {
+          let message = desc || 'Payment could not be completed. Please try again.';
+          if (desc.startsWith('{')) {
+            try {
+              const parsed = JSON.parse(desc);
+              if (parsed?.error?.description) {
+                message = parsed.error.description;
+              }
+            } catch {
+              // ignore JSON parse errors
+            }
+          }
+          Alert.alert('Payment Failed', message);
+        }
+        return;
+      }
+
+      const verifyFn = functions().httpsCallable('verifyChurchMatrimonySubscription');
+      const verifyRes = await verifyFn({
+        razorpay_payment_id: paymentData.razorpay_payment_id,
+        razorpay_order_id: paymentData.razorpay_order_id,
+        razorpay_signature: paymentData.razorpay_signature,
+        churchId: resolvedChurchId,
+        planId: selectedPlan,
+      });
+
+      const verifyData = (verifyRes.data || {}) as any;
+      if (!verifyData.success) {
+        throw new Error(verifyData.message || 'Payment verification failed.');
+      }
+
+      // Refresh ChurchContext so Matrimony unlocks immediately for this church
+      await setChurchId(resolvedChurchId);
+      if (onSubscribed) {
+        onSubscribed();
+      }
+
+      Alert.alert(
+        'Matrimony Unlocked!',
+        `Full Matrimony access is now active for ${resolvedChurchName}. All church members can now use WeChristian Matrimony.`
+      );
+    } catch (err: any) {
+      Alert.alert(
+        'Subscription Error',
+        err?.message || 'Unable to process your subscription right now. Please try again.'
+      );
+    } finally {
+      setProcessing(false);
     }
   };
 
@@ -192,29 +333,82 @@ export default function MatrimonySubscriptionGate({
           })}
         </View>
 
+        {/* Plan Selector */}
+        <Text style={styles.sectionHeading}>Choose Your Church License Plan</Text>
+        <Text style={styles.sectionSub}>
+          Activates Matrimony exclusively for {resolvedChurchName}. Secured by Razorpay.
+        </Text>
+
+        <View style={styles.plansRow}>
+          <TouchableOpacity
+            style={[styles.planCard, selectedPlan === 'annual' && styles.planCardActive]}
+            onPress={() => setSelectedPlan('annual')}
+            activeOpacity={0.85}
+          >
+            <View style={styles.bestValueBadge}>
+              <Text style={styles.bestValueTxt}>BEST VALUE</Text>
+            </View>
+            <View style={styles.planTopRow}>
+              <Text style={[styles.planName, selectedPlan === 'annual' && styles.planNameActive]}>
+                Annual
+              </Text>
+              {selectedPlan === 'annual' ? (
+                <CheckCircle2 size={18} color="#1a2d5a" />
+              ) : null}
+            </View>
+            <Text style={styles.planPrice}>₹{annualPriceInr.toLocaleString('en-IN')}</Text>
+            <Text style={styles.planCycle}>per year · full church access</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.planCard, selectedPlan === 'monthly' && styles.planCardActive]}
+            onPress={() => setSelectedPlan('monthly')}
+            activeOpacity={0.85}
+          >
+            <View style={styles.planTopRow}>
+              <Text style={[styles.planName, selectedPlan === 'monthly' && styles.planNameActive]}>
+                Monthly
+              </Text>
+              {selectedPlan === 'monthly' ? (
+                <CheckCircle2 size={18} color="#1a2d5a" />
+              ) : null}
+            </View>
+            <Text style={styles.planPrice}>₹{monthlyPriceInr.toLocaleString('en-IN')}</Text>
+            <Text style={styles.planCycle}>per month · full church access</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* CTA Footer */}
         <View style={styles.ctaBox}>
-          {mode === 'admin' ? (
-            <TouchableOpacity
-              style={styles.primaryBtn}
-              onPress={handleOpenSubscription}
-              activeOpacity={0.85}
-            >
-              <Crown size={17} color="#1a2d5a" />
-              <Text style={styles.primaryBtnTxt}>Activate Matrimony Subscription</Text>
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.memberNotice}>
-              <Text style={styles.memberNoticeTxt}>
-                Your church does not have access to the Matrimony platform. Please subscribe to unlock this feature.
-              </Text>
-            </View>
-          )}
+          <TouchableOpacity
+            style={[styles.primaryBtn, processing && { opacity: 0.7 }]}
+            onPress={handleSubscribe}
+            activeOpacity={0.85}
+            disabled={processing}
+          >
+            {processing ? (
+              <ActivityIndicator size="small" color="#1a2d5a" />
+            ) : (
+              <>
+                <Crown size={17} color="#1a2d5a" />
+                <Text style={styles.primaryBtnTxt}>
+                  {mode === 'admin'
+                    ? `Subscribe & Unlock (₹${activeAmountInr.toLocaleString('en-IN')})`
+                    : `Subscribe for ${resolvedChurchName} (₹${activeAmountInr.toLocaleString('en-IN')})`}
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+
+          <Text style={styles.secureTxt}>
+            Secured by Razorpay · Covenant Synergy · Instant Activation
+          </Text>
 
           <TouchableOpacity
             style={styles.secondaryBtn}
             onPress={handleBack}
             activeOpacity={0.8}
+            disabled={processing}
           >
             <Text style={styles.secondaryBtnTxt}>Go Back</Text>
           </TouchableOpacity>
@@ -405,6 +599,77 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  plansRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 18,
+  },
+  planCard: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: 'rgba(26,45,90,0.12)',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  planCardActive: {
+    borderColor: '#C9A84C',
+    backgroundColor: '#FFFDF5',
+    shadowColor: '#C9A84C',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  bestValueBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#1a2d5a',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    marginBottom: 6,
+  },
+  bestValueTxt: {
+    color: '#FDE68A',
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  planTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  planName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  planNameActive: {
+    color: '#1a2d5a',
+  },
+  planPrice: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 2,
+  },
+  planCycle: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  secureTxt: {
+    fontSize: 11.5,
+    color: '#64748B',
+    textAlign: 'center',
+    fontWeight: '600',
+    marginTop: 2,
+    marginBottom: 2,
   },
   ctaBox: {
     gap: 10,

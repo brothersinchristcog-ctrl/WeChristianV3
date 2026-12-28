@@ -229,4 +229,156 @@ export const verifyRazorpaySubscriptionV3 = onCall(async (request) => {
         throw new HttpsError('internal', error.message || 'Unknown error verifying subscription');
     }
 });
+const DEFAULT_MATRIMONY_MONTHLY_INR = 299;
+const DEFAULT_MATRIMONY_ANNUAL_INR = 1999;
+async function getChurchMatrimonyPlanPrice(db, planId) {
+    try {
+        const cfgSnap = await db.collection('platform_config').doc('matrimony_subscription').get();
+        if (cfgSnap.exists) {
+            const cfg = cfgSnap.data() || {};
+            const raw = planId === 'monthly' ? Number(cfg.monthlyPriceInr) : Number(cfg.annualPriceInr);
+            if (Number.isFinite(raw) && raw >= 1) {
+                return Math.round(raw);
+            }
+        }
+    }
+    catch (err) {
+        console.warn('[MatrimonySub] Failed to read platform_config/matrimony_subscription:', err);
+    }
+    return planId === 'monthly' ? DEFAULT_MATRIMONY_MONTHLY_INR : DEFAULT_MATRIMONY_ANNUAL_INR;
+}
+/**
+ * Callable function to create a Razorpay order for a church-level Matrimony platform subscription
+ * using Covenant Synergy's Razorpay keys.
+ */
+export const createChurchMatrimonyOrder = onCall({ invoker: 'public', cpu: 'gcf_gen1', memory: '256MiB', concurrency: 1, maxInstances: 5 }, async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) {
+        throw new HttpsError('unauthenticated', 'Please sign in to subscribe your church to Matrimony.');
+    }
+    const churchId = String(request.data?.churchId || '').trim();
+    if (!churchId || ['global', 'default', 'unmapped'].includes(churchId)) {
+        throw new HttpsError('invalid-argument', 'A valid church ID is required.');
+    }
+    const rawPlan = String(request.data?.planId || 'annual').trim().toLowerCase();
+    const planId = rawPlan === 'monthly' ? 'monthly' : 'annual';
+    const db = getFirestore();
+    const churchSnap = await db.collection('churches').doc(churchId).get();
+    if (!churchSnap.exists) {
+        throw new HttpsError('not-found', 'Church record not found.');
+    }
+    const amountInr = await getChurchMatrimonyPlanPrice(db, planId);
+    const keyId = process.env.RAZORPAY_KEY_ID || 'rzp_live_TRsx05AgR0CwMk';
+    const instance = await getRazorpayInstance();
+    try {
+        const order = await instance.orders.create({
+            amount: amountInr * 100, // paise
+            currency: 'INR',
+            receipt: `ch_mat_${churchId.slice(0, 12)}_${Date.now()}`,
+            notes: {
+                type: 'church_matrimony',
+                churchId,
+                planId,
+                userId: uid,
+            },
+        });
+        return {
+            success: true,
+            orderId: order.id,
+            amount: order.amount,
+            amountInr,
+            currency: order.currency,
+            keyId,
+            planId,
+        };
+    }
+    catch (error) {
+        console.error('createChurchMatrimonyOrder Error:', error);
+        throw new HttpsError('internal', error.message || 'Failed to create Matrimony subscription order.');
+    }
+});
+/**
+ * Callable function to verify Covenant Synergy's Razorpay HMAC signature and enable
+ * Matrimony access exclusively for the subscribed church.
+ */
+export const verifyChurchMatrimonySubscription = onCall({ invoker: 'public', cpu: 'gcf_gen1', memory: '256MiB', concurrency: 1, maxInstances: 5 }, async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) {
+        throw new HttpsError('unauthenticated', 'Please sign in to verify your payment.');
+    }
+    const { razorpay_payment_id, razorpay_order_id, razorpay_signature, churchId: rawChurchId, planId: rawPlanId, } = request.data || {};
+    const paymentId = String(razorpay_payment_id || '').trim();
+    const orderId = String(razorpay_order_id || '').trim();
+    const signature = String(razorpay_signature || '').trim();
+    const churchId = String(rawChurchId || '').trim();
+    const planId = String(rawPlanId || 'annual').trim().toLowerCase() === 'monthly' ? 'monthly' : 'annual';
+    if (!paymentId || !orderId || !signature || !churchId) {
+        throw new HttpsError('invalid-argument', 'Missing required Matrimony payment verification data.');
+    }
+    if (['global', 'default', 'unmapped'].includes(churchId)) {
+        throw new HttpsError('invalid-argument', 'Invalid church ID.');
+    }
+    const keySecret = process.env.RAZORPAY_KEY_SECRET || 'Vz8oYPOYf0yOJ2st13r0abn0';
+    const expectedSignature = crypto
+        .createHmac('sha256', keySecret)
+        .update(`${orderId}|${paymentId}`)
+        .digest('hex');
+    if (expectedSignature !== signature) {
+        throw new HttpsError('invalid-argument', 'Invalid payment signature.');
+    }
+    const db = getFirestore();
+    const churchRef = db.collection('churches').doc(churchId);
+    const churchSnap = await churchRef.get();
+    if (!churchSnap.exists) {
+        throw new HttpsError('not-found', 'Church record not found.');
+    }
+    const amountInr = await getChurchMatrimonyPlanPrice(db, planId);
+    const existingValidUntil = churchSnap.data()?.matrimonySubscription?.validUntil;
+    let nextDate = new Date();
+    if (existingValidUntil) {
+        const parsed = new Date(existingValidUntil);
+        if (!Number.isNaN(parsed.getTime()) && parsed > nextDate) {
+            nextDate = parsed;
+        }
+    }
+    if (planId === 'monthly') {
+        nextDate.setMonth(nextDate.getMonth() + 1);
+    }
+    else {
+        nextDate.setFullYear(nextDate.getFullYear() + 1);
+    }
+    const validUntilIso = nextDate.toISOString();
+    await churchRef.update({
+        'matrimonySubscription.enabled': true,
+        'matrimonySubscription.status': 'active',
+        'matrimonySubscription.plan': planId,
+        'matrimonySubscription.validUntil': validUntilIso,
+        'matrimonySubscription.lastPaymentId': paymentId,
+        'matrimonySubscription.lastOrderId': orderId,
+        'matrimonySubscription.amountInr': amountInr,
+        'matrimonySubscription.subscribedBy': uid,
+        'matrimonySubscription.updatedAt': FieldValue.serverTimestamp(),
+    });
+    await churchRef.collection('matrimony_subscriptions').doc(paymentId).set({
+        type: 'church_matrimony',
+        churchId,
+        userId: uid,
+        planId,
+        amountInr,
+        currency: 'INR',
+        status: 'active',
+        paymentId,
+        orderId,
+        validUntil: validUntilIso,
+        paidAt: FieldValue.serverTimestamp(),
+    });
+    clearChurchSubscriptionCache(churchId);
+    return {
+        success: true,
+        message: 'Matrimony subscription activated for your church.',
+        validUntil: validUntilIso,
+        planId,
+        amountInr,
+    };
+});
 //# sourceMappingURL=razorpay.js.map

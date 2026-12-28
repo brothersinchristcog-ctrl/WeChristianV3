@@ -22,4 +22,28 @@ export declare const verifyRazorpaySubscriptionV3: import("firebase-functions/v2
     success: boolean;
     message: string;
 }>, unknown>;
+/**
+ * Callable function to create a Razorpay order for a church-level Matrimony platform subscription
+ * using Covenant Synergy's Razorpay keys.
+ */
+export declare const createChurchMatrimonyOrder: import("firebase-functions/v2/https").CallableFunction<any, Promise<{
+    success: boolean;
+    orderId: string;
+    amount: string | number;
+    amountInr: number;
+    currency: string;
+    keyId: string;
+    planId: "monthly" | "annual";
+}>, unknown>;
+/**
+ * Callable function to verify Covenant Synergy's Razorpay HMAC signature and enable
+ * Matrimony access exclusively for the subscribed church.
+ */
+export declare const verifyChurchMatrimonySubscription: import("firebase-functions/v2/https").CallableFunction<any, Promise<{
+    success: boolean;
+    message: string;
+    validUntil: string;
+    planId: "monthly" | "annual";
+    amountInr: number;
+}>, unknown>;
 //# sourceMappingURL=razorpay.d.ts.map
