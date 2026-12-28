@@ -39,8 +39,8 @@ interface MatrimonySubscriptionGateProps {
   onSubscribed?: () => void;
 }
 
-const DEFAULT_MONTHLY_INR = 299;
-const DEFAULT_ANNUAL_INR = 1999;
+const DEFAULT_MONTHLY_INR = 1; // TEMP TEST (revert to 299 after test)
+const DEFAULT_ANNUAL_INR = 1; // TEMP TEST (revert to 1999 after test)
 
 const MATRIMONY_FEATURES = [
   {

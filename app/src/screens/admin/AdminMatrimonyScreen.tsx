@@ -26,7 +26,6 @@ import {
 } from 'lucide-react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { AdminTabContext } from '../../context/AdminTabContext';
-import { useAuth } from '../../context/AuthContext';
 import { useChurch } from '../../context/ChurchContext';
 import { isChurchMatrimonySubscribed } from '../../services/ChurchService';
 import MatrimonySubscriptionGate from '../../modules/matrimony/components/MatrimonySubscriptionGate';
@@ -58,9 +57,8 @@ const FILTER_TABS: { key: FilterTab; label: string }[] = [
 
 export default function AdminMatrimonyScreen({ navigation }: any) {
   const { goBack, setActiveTab } = useContext(AdminTabContext);
-  const { isPlatformSuperAdmin } = useAuth();
   const { activeChurch } = useChurch();
-  const hasMatrimonyAccess = isPlatformSuperAdmin || isChurchMatrimonySubscribed(activeChurch);
+  const hasMatrimonyAccess = isChurchMatrimonySubscribed(activeChurch);
   const isFocused = useIsFocused();
   const {
     isDark,

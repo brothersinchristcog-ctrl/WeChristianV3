@@ -40,9 +40,9 @@ function MatrimonyMainTabs({ navigation }: any) {
 }
 
 export default function MatrimonyNavigator() {
-  const { user, isPlatformSuperAdmin } = useAuth();
+  const { user } = useAuth();
   const { activeChurch } = useChurch();
-  const hasMatrimonyAccess = isPlatformSuperAdmin || isChurchMatrimonySubscribed(activeChurch);
+  const hasMatrimonyAccess = isChurchMatrimonySubscribed(activeChurch);
   const uid = user?.uid || auth().currentUser?.uid;
   const stackNavRef = useRef<any>(null);
   const sawProfileDocRef = useRef(false);

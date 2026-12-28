@@ -272,8 +272,8 @@ export const verifyRazorpaySubscriptionV3 = onCall(async (request) => {
   }
 });
 
-const DEFAULT_MATRIMONY_MONTHLY_INR = 299;
-const DEFAULT_MATRIMONY_ANNUAL_INR = 1999;
+const DEFAULT_MATRIMONY_MONTHLY_INR = 1; // TEMP TEST (revert to 299 after test)
+const DEFAULT_MATRIMONY_ANNUAL_INR = 1; // TEMP TEST (revert to 1999 after test)
 
 async function getChurchMatrimonyPlanPrice(
   db: FirebaseFirestore.Firestore,

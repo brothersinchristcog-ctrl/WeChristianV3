@@ -229,8 +229,8 @@ export const verifyRazorpaySubscriptionV3 = onCall(async (request) => {
         throw new HttpsError('internal', error.message || 'Unknown error verifying subscription');
     }
 });
-const DEFAULT_MATRIMONY_MONTHLY_INR = 299;
-const DEFAULT_MATRIMONY_ANNUAL_INR = 1999;
+const DEFAULT_MATRIMONY_MONTHLY_INR = 1; // TEMP TEST (revert to 299 after test)
+const DEFAULT_MATRIMONY_ANNUAL_INR = 1; // TEMP TEST (revert to 1999 after test)
 async function getChurchMatrimonyPlanPrice(db, planId) {
     try {
         const cfgSnap = await db.collection('platform_config').doc('matrimony_subscription').get();
