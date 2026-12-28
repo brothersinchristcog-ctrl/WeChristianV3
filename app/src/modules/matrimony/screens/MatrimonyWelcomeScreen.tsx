@@ -37,7 +37,7 @@ const REASON_LABELS: Record<string, string> = {
   DOB_MISSING_OR_INVALID: 'Please update your Date of Birth in your Church Profile to verify age eligibility.',
   UNDER_MINIMUM_AGE: 'Members must be at least 18 years old to join We Christian Matrimony.',
   CHURCH_MATRIMONY_NOT_SUBSCRIBED:
-    'Your church has not subscribed to We Christian Matrimony yet. Please ask your church admin to activate the Matrimony subscription.',
+    'Your church does not have access to the Matrimony platform. Please subscribe to unlock this feature.',
   MATRIMONY_ACCESS_REVOKED:
     'Your We Christian Matrimony profile is currently inactive. You cannot access Matrimony features until Church Administration reactivates your profile. You can continue using all other We Christian app features.',
 };

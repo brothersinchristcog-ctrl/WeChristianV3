@@ -579,7 +579,7 @@ export default function SuperAdminDashboard({ navigation }: any) {
   const renderListHeader = () => (
     <View style={{ paddingTop: insets.top }}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { justifyContent: 'space-between' }]}>
         <View style={styles.headerLeft}>
            <TouchableOpacity onPress={() => {
              if (navigation.canGoBack()) {
@@ -595,6 +595,29 @@ export default function SuperAdminDashboard({ navigation }: any) {
           </LinearGradient>
           <Text style={styles.headerTitle}>Platform Admin</Text>
         </View>
+
+        <TouchableOpacity
+          onPress={() => {
+            if (setTabByName) {
+              setTabByName('We Christian Matrimony');
+            }
+          }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            backgroundColor: 'rgba(240, 180, 41, 0.16)',
+            borderColor: 'rgba(240, 180, 41, 0.45)',
+            borderWidth: 1,
+            paddingHorizontal: 10,
+            paddingVertical: 7,
+            borderRadius: 999,
+          }}
+          activeOpacity={0.8}
+        >
+          <HeartHandshake size={14} color="#f0b429" />
+          <Text style={{ color: '#f0b429', fontSize: 11.5, fontWeight: '800' }}>Matrimony</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Tab Bar */}

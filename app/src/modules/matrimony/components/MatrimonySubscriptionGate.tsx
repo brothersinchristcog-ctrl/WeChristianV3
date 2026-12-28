@@ -153,8 +153,7 @@ export default function MatrimonySubscriptionGate({
 
           <Text style={styles.bannerTitle}>Subscription Required</Text>
           <Text style={styles.bannerSub}>
-            {churchName ? `${churchName} has` : 'Your church has'} not activated the{' '}
-            <Text style={styles.bannerBold}>We Christian Matrimony</Text> subscription yet. You can preview all features below—full access unlocks immediately after your church completes payment.
+            Your church does not have access to the Matrimony platform. Please subscribe to unlock this feature.
           </Text>
 
           <View style={styles.statusChip}>
@@ -207,7 +206,7 @@ export default function MatrimonySubscriptionGate({
           ) : (
             <View style={styles.memberNotice}>
               <Text style={styles.memberNoticeTxt}>
-                Please ask your church pastor or admin to subscribe to We Christian Matrimony to unlock these features for your congregation.
+                Your church does not have access to the Matrimony platform. Please subscribe to unlock this feature.
               </Text>
             </View>
           )}
