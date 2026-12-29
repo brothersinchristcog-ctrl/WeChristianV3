@@ -175,12 +175,29 @@ export default function MatrimonyWelcomeScreen({ navigation, route }: any) {
   const headerTextColor = isDark ? '#FFFFFF' : '#0F172A';
   const pageBg = isDark ? '#000000' : '#F8FAFC';
 
+  const handleSafeBack = () => {
+    if (navigation?.canGoBack?.()) {
+      navigation.goBack();
+      return;
+    }
+    const parentNav = navigation?.getParent?.();
+    if (parentNav?.canGoBack?.()) {
+      parentNav.goBack();
+      return;
+    }
+    try {
+      (parentNav || navigation).navigate('Home');
+    } catch {
+      // Ignore if Home route isn't reachable
+    }
+  };
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: pageBg }]} edges={['top']}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={headerBg} />
 
       <View style={[styles.header, { backgroundColor: headerBg }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity onPress={handleSafeBack} style={styles.backBtn}>
           <ChevronLeft size={26} color={headerTextColor} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: headerTextColor, fontFamily, fontSize: scaleFont(18) }]}>
@@ -236,11 +253,7 @@ export default function MatrimonyWelcomeScreen({ navigation, route }: any) {
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.inactiveBackBtn}
-                  onPress={() => {
-                    const parentNav = navigation.getParent();
-                    if (parentNav) parentNav.goBack();
-                    else navigation.goBack();
-                  }}
+                  onPress={handleSafeBack}
                 >
                   <Text style={[styles.inactiveBackText, { fontFamily }]}>Back to We Christian App</Text>
                 </TouchableOpacity>

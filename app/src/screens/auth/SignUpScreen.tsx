@@ -187,7 +187,7 @@ export default function SignUpScreen({ navigation }: any) {
               </View>
               <View style={styles.row}>
                 <View style={[styles.inputGroup, { flex: 1, marginRight: 12 }]}>
-                  <Text style={styles.inputLabel}>DATE OF BIRTH (OPTIONAL)</Text>
+                  <Text style={styles.inputLabel} numberOfLines={1}>DOB (OPTIONAL)</Text>
                   <TouchableOpacity onPress={() => showDatePicker('dob')} activeOpacity={0.8}>
                     <View style={[styles.input, styles.dateInputContainer]}>
                       <Text style={formData.dob ? styles.inputValue : styles.inputPlaceholder}>{formData.dob ? formData.dob.split('-').reverse().join('-') : 'Optional'}</Text>
@@ -196,7 +196,7 @@ export default function SignUpScreen({ navigation }: any) {
                   </TouchableOpacity>
                 </View>
                 <View style={[styles.inputGroup, { flex: 1 }]}>
-                  <Text style={styles.inputLabel}>GENDER</Text>
+                  <Text style={styles.inputLabel} numberOfLines={1}>GENDER</Text>
                   <View style={styles.genderRow}>
                     <TouchableOpacity style={[styles.genderBtn, formData.gender === 'Male' && styles.genderBtnActive]} onPress={() => handleInputChange('gender', 'Male')}>
                       <Text style={[styles.genderTxt, formData.gender === 'Male' && styles.genderTxtActive]}>Male</Text>
@@ -319,6 +319,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    height: 52,
+    paddingVertical: 0,
   },
   inputPlaceholder: {
     color: '#4B5670',

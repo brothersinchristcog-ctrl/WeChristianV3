@@ -1032,7 +1032,10 @@ export default function MatrimonyInterestsHubScreen({ navigation, route }: any) 
       <View style={[styles.topHeaderContainer, { backgroundColor: cardSurface, borderBottomColor: dividerColor }]}>
         <View style={styles.tierBarRow}>
           <TouchableOpacity
-            onPress={() => navigation.goBack()}
+            onPress={() => {
+              if (navigation.canGoBack()) navigation.goBack();
+              else navigation.navigate('MatrimonyHome');
+            }}
             style={styles.topBackBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >

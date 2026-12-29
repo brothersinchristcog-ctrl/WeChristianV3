@@ -457,10 +457,16 @@ export default function MatrimonyHomeScreen({ navigation }: any) {
       matrimonyChatService.setOffline(user.uid);
     }
     const parentNav = navigation.getParent();
-    if (parentNav) {
+    if (parentNav?.canGoBack?.()) {
       parentNav.goBack();
+    } else if (navigation?.canGoBack?.()) {
+      navigation.goBack();
     } else {
-      navigation.navigate('Home');
+      try {
+        (parentNav || navigation).navigate('Home');
+      } catch {
+        // Ignore if Home route isn't reachable
+      }
     }
   };
 
@@ -1283,7 +1289,7 @@ export default function MatrimonyHomeScreen({ navigation }: any) {
             <TouchableOpacity
               style={styles.helpCardBtn}
               activeOpacity={0.8}
-              onPress={() => Linking.openURL('tel:+919876543210')}
+              onPress={() => Linking.openURL('tel:+918374331432')}
             >
               <Phone size={15} color="#C0392B" strokeWidth={2.2} />
               <Text style={[styles.helpCardBtnText, { fontFamily }]}>Call now</Text>
@@ -1291,7 +1297,7 @@ export default function MatrimonyHomeScreen({ navigation }: any) {
             <TouchableOpacity
               style={styles.helpCardBtn}
               activeOpacity={0.8}
-              onPress={() => Linking.openURL('https://wa.me/919876543210')}
+              onPress={() => Linking.openURL('https://wa.me/919392723536')}
             >
               <MessageCircle size={15} color="#C0392B" strokeWidth={2.2} />
               <Text style={[styles.helpCardBtnText, { fontFamily }]}>Chat with us</Text>
