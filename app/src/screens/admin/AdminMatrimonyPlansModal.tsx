@@ -433,9 +433,10 @@ export default function AdminMatrimonyPlansModal({ visible, onClose, profiles = 
   };
 
   const getProfileCode = (p: AdminMatrimonyProfileSummary): string =>
-    String(p.matrimonyId || p.profileCode || `RM${p.uid.slice(0, 7).toUpperCase()}`)
+    String(p.matrimonyId || p.profileCode || `WCM${p.uid.slice(0, 7).toUpperCase()}`)
       .trim()
-      .toUpperCase();
+      .toUpperCase()
+      .replace(/^RM(\d+)/, 'WCM$1');
 
   const mergedGrantCandidates = (() => {
     const map = new Map<string, AdminMatrimonyProfileSummary>();
@@ -601,7 +602,7 @@ export default function AdminMatrimonyPlansModal({ visible, onClose, profiles = 
     if (subCode && subCode.trim()) return subCode.trim().toUpperCase();
     const found = findProfileByUid(uid);
     if (found) return getProfileCode(found);
-    return `RM${uid.slice(0, 7).toUpperCase()}`;
+    return `WCM${uid.slice(0, 7).toUpperCase()}`;
   };
 
   const cityByUid = (uid: string, fallbackCity?: string | null) => {

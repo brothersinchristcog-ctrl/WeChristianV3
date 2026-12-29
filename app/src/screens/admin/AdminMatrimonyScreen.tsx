@@ -172,10 +172,11 @@ export default function AdminMatrimonyScreen({ navigation }: any) {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return profiles;
     return profiles.filter((p: any) => {
-      const fallbackCode = `RM${String(p.uid || '').slice(0, 7).toUpperCase()}`;
+      const fallbackCode = `WCM${String(p.uid || '').slice(0, 7).toUpperCase()}`;
       const haystack = [
         p.uid,
         p.matrimonyId,
+        p.matrimonyId ? String(p.matrimonyId).replace(/^RM(\d+)/i, 'WCM$1') : '',
         p.profileCode,
         fallbackCode,
         p.displayName,
@@ -241,10 +242,11 @@ export default function AdminMatrimonyScreen({ navigation }: any) {
     const statusMeta = getStatusMeta(item.profileStatus);
     const totalPhotos = (photoUrl ? 1 : 0) + (item.gallery?.length || 0);
     const profileCode = String(
-      item.matrimonyId || item.profileCode || `RM${item.uid.slice(0, 7).toUpperCase()}`
+      item.matrimonyId || item.profileCode || `WCM${item.uid.slice(0, 7).toUpperCase()}`
     )
       .trim()
-      .toUpperCase();
+      .toUpperCase()
+      .replace(/^RM(\d+)/, 'WCM$1');
     const baptizedLabel =
       item.faithSummary?.baptized === true
         ? 'Baptized: Yes'

@@ -57,7 +57,7 @@ export interface PurgeUserOptions {
  */
 export declare function purgeMatrimonyUserData(db: Firestore, targetUid: string, options?: PurgeUserOptions): Promise<void>;
 /**
- * Atomically reserves and persists a guaranteed-unique Matrimony ID (e.g. RM1001)
+ * Atomically reserves and persists a guaranteed-unique Matrimony ID (e.g. WCM1001)
  * inside `matrimony_settings/matrimony_id_counter` so no two members can ever receive
  * a duplicate profile ID, even under concurrent submissions or approvals.
  */

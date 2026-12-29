@@ -24,8 +24,8 @@ function MatrimonyMainTabs({ navigation }: any) {
         initialRouteName="MatrimonyHome"
         screenOptions={{
           headerShown: false,
-          lazy: true,
-          freezeOnBlur: true,
+          lazy: false,
+          freezeOnBlur: false,
         }}
         tabBar={(props) => <MatrimonyBottomTabBar {...props} />}
       >

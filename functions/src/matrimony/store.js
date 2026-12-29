@@ -241,7 +241,7 @@ export async function purgeMatrimonyUserData(db, targetUid, options = {}) {
     }
 }
 /**
- * Atomically reserves and persists a guaranteed-unique Matrimony ID (e.g. RM1001)
+ * Atomically reserves and persists a guaranteed-unique Matrimony ID (e.g. WCM1001)
  * inside `matrimony_settings/matrimony_id_counter` so no two members can ever receive
  * a duplicate profile ID, even under concurrent submissions or approvals.
  */
@@ -283,7 +283,7 @@ export async function ensureUniqueMatrimonyId(db, uid, existingCandidate) {
         let nextSeq = Math.max(1001, Number(counterSnap.data()?.nextSeq || 1001));
         let chosenId = '';
         for (let attempt = 0; attempt < 50; attempt += 1) {
-            const candidateId = `RM${String(nextSeq).padStart(4, '0')}`;
+            const candidateId = `WCM${String(nextSeq).padStart(4, '0')}`;
             const assignedRef = assignedCol.doc(candidateId);
             const [assignedSnap, dupProfileSnap] = await Promise.all([
                 tx.get(assignedRef),
@@ -305,7 +305,7 @@ export async function ensureUniqueMatrimonyId(db, uid, existingCandidate) {
             nextSeq += 1;
         }
         if (!chosenId) {
-            chosenId = `RM${uid.slice(0, 8).toUpperCase()}`;
+            chosenId = `WCM${uid.slice(0, 8).toUpperCase()}`;
             tx.set(assignedCol.doc(chosenId), {
                 uid,
                 matrimonyId: chosenId,

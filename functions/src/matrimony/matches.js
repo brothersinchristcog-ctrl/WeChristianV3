@@ -4022,6 +4022,8 @@ export const searchMatrimonyById = onCall({ invoker: 'public', cpu: 'gcf_gen1', 
     }
     const numericCandidates = /^\d+$/.test(normalizedCode)
         ? new Set([
+            `WCM${normalizedCode}`,
+            `WCM${normalizedCode.padStart(4, '0')}`,
             `RMT${normalizedCode}`,
             `RMT${normalizedCode.padStart(3, '0')}`,
             `RM${normalizedCode}`,

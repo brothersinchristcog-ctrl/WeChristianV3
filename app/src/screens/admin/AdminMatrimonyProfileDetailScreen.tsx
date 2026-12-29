@@ -163,10 +163,11 @@ export default function AdminMatrimonyProfileDetailScreen({ navigation, route }:
     profile?.matrimonyId ||
       profile?.profileCode ||
       route?.params?.profileCode ||
-      (targetUid ? `RM${targetUid.slice(0, 7).toUpperCase()}` : '')
+      (targetUid ? `WCM${targetUid.slice(0, 7).toUpperCase()}` : '')
   )
     .trim()
-    .toUpperCase();
+    .toUpperCase()
+    .replace(/^RM(\d+)/, 'WCM$1');
   const photoUri = profile?.signedProfilePhoto || null;
   const galleryUris = useMemo(() => {
     const all: string[] = [];
@@ -501,8 +502,6 @@ export default function AdminMatrimonyProfileDetailScreen({ navigation, route }:
                   fontFamily,
                 },
               ]}
-              numberOfLines={1}
-              selectable
             >
               {`ID: ${profileCode}`}
             </Text>
@@ -1432,9 +1431,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   headerProfileIdText: {
-    fontSize: 11.5,
+    width: '100%',
+    textAlign: 'center',
+    fontSize: 12,
     fontWeight: '700',
-    marginTop: 1,
+    marginTop: 2,
     letterSpacing: 0.4,
   },
   headerDeleteBtn: {

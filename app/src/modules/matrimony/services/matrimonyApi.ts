@@ -31,7 +31,7 @@ import {
 export const MATRIMONY_BUCKET_URL = 'gs://wechristian-67f07.firebasestorage.app';
 const MATRIMONY_FUNCTIONS_REGION = 'us-central1';
 const DEFAULT_PROJECT_ID = 'wechristian-67f07';
-const DEFAULT_CACHE_TTL_MS = 60_000;
+const DEFAULT_CACHE_TTL_MS = 180_000; // 3 min warm cache to avoid slow refetches on tab switch
 const PLANS_CACHE_TTL_MS = 10 * 60_000;
 const STORAGE_CACHE_PREFIX = '@wc_matrimony_swr_v1_';
 
@@ -846,6 +846,7 @@ export const matrimonyApi = {
       }
 
       await Promise.allSettled([
+        matrimonyApi.getHomeSummary({ maxAgeMs: DEFAULT_CACHE_TTL_MS }),
         matrimonyApi.getStatus({ maxAgeMs: DEFAULT_CACHE_TTL_MS }),
         matrimonyApi.getMatches(
           { tab: savedTab, matchBasis: savedMode, sortBy: savedSort, filters: savedFilters, offset: 0, limit: 12 },

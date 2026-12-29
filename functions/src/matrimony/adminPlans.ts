@@ -91,7 +91,7 @@ export const adminGetMatrimonyPlansAndSubs = onCall({ invoker: 'public' }, async
       const memberName =
         String(pData.displayName || prData.fullLegalName || '').trim() || null;
       const memberProfileCode = String(
-        pData.matrimonyId || pData.profileCode || `RM${u.slice(0, 7).toUpperCase()}`
+        pData.matrimonyId || pData.profileCode || `WCM${u.slice(0, 7).toUpperCase()}`
       )
         .trim()
         .toUpperCase();
@@ -376,15 +376,15 @@ async function resolveMatrimonyTargetByUidOrCode(
   const codeDoc = byCodeSnap.docs.find((d) => matchesChurchScope(d.data()));
   if (codeDoc) return codeDoc.id;
 
-  // 3. Fallback RM<first 7 chars of uid> match for profiles without stored matrimonyId
-  if (upperCode.startsWith('RM')) {
+  // 3. Fallback WCM/RM<first 7 chars of uid> match for profiles without stored matrimonyId
+  if (upperCode.startsWith('WCM') || upperCode.startsWith('RM')) {
     const allSnap = isPlatformSuperAdmin
       ? await db.collection(COLLECTIONS.PROFILES).get()
       : await db.collection(COLLECTIONS.PROFILES).where('churchId', '==', churchId).get();
     for (const doc of allSnap.docs) {
       const data = doc.data() || {};
       const code = String(
-        data.matrimonyId || data.profileCode || `RM${doc.id.slice(0, 7).toUpperCase()}`
+        data.matrimonyId || data.profileCode || `WCM${doc.id.slice(0, 7).toUpperCase()}`
       )
         .trim()
         .toUpperCase();

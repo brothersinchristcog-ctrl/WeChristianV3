@@ -409,11 +409,15 @@ export default function MatrimonyHomeScreen({ navigation }: any) {
       )
     : (statusData?.profileCompletion ?? activeProfile?.profileCompletion ?? 70);
   const rawUid = activeProfile?.uid || (member as any)?.uid || '';
-  const profileCode =
+  const profileCode = String(
     (activeProfile as any)?.matrimonyId ||
-    (activeProfile as any)?.profileCode ||
-    (member as any)?.memberId ||
-    (rawUid ? `RM${rawUid.slice(0, 8).toUpperCase()}` : 'RM-MEMBER');
+      (activeProfile as any)?.profileCode ||
+      (member as any)?.memberId ||
+      (rawUid ? `WCM${rawUid.slice(0, 8).toUpperCase()}` : 'WCM-MEMBER')
+  )
+    .trim()
+    .toUpperCase()
+    .replace(/^RM(\d+)/, 'WCM$1');
 
   const hasAllFamilyDetails = hasCompletedMatrimonyFamilyDetails(familySummary, familyDetails);
 
