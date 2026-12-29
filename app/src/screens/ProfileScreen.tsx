@@ -825,8 +825,15 @@ export default function ProfileScreen({ navigation }: any) {
             iconBg="#fffbeb"
             title={t('profile.darkMode')} 
             sub={t('profile.darkModeCurrently', { mode: isDark ? t('profile.modeDark') : t('profile.modeLight') })} 
-            isLast 
             onPress={toggleTheme}
+          />
+          <MenuItem 
+            icon={<Trash2 size={20} color="#dc2626" />} 
+            iconBg="#fef2f2"
+            title="Delete Account" 
+            sub="Permanently delete your account & church record" 
+            isLast 
+            onPress={handleDeleteAccountPress}
           />
         </View>
 
@@ -889,28 +896,6 @@ export default function ProfileScreen({ navigation }: any) {
         >
           <LogOut size={20} color="#ffffff" style={{ marginRight: 10 }} />
           <Text style={{ color: '#ffffff', fontSize: 16, fontWeight: '700' }}>{t('profile.signOut')}</Text>
-        </TouchableOpacity>
-
-        {/* ── Delete Account Button ── */}
-        <TouchableOpacity
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: '#fef2f2',
-            borderColor: '#fecaca',
-            borderWidth: 1.5,
-            paddingVertical: 14,
-            paddingHorizontal: 28,
-            borderRadius: 100,
-            alignSelf: 'center',
-            marginBottom: 24,
-          }}
-          onPress={handleDeleteAccountPress}
-          activeOpacity={0.8}
-        >
-          <Trash2 size={18} color="#dc2626" style={{ marginRight: 8 }} />
-          <Text style={{ color: '#dc2626', fontSize: 15, fontWeight: '700' }}>Delete Account</Text>
         </TouchableOpacity>
 
         <Text style={styles.versionTxt}>
