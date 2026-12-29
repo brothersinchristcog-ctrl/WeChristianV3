@@ -80,6 +80,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     gold: '#fbbf24',
     
     // Dynamic Colors
+    bg: backgroundColor,
     background: backgroundColor,
     surface: isDark ? '#1e293b' : '#ffffff',
     text: textColor,

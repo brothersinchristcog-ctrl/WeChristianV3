@@ -1466,7 +1466,8 @@ function detectImageMimeType(buffer, fallbackRaw) {
 async function validateMatrimonyPhotoWithAI(params) {
     const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
     if (!apiKey) {
-        throw new HttpsError('failed-precondition', 'Photo verification service is not configured.');
+        console.warn('[MatrimonyPhoto] ANTHROPIC_API_KEY is not configured; skipping AI photo pre-check (manual admin review applies).');
+        return;
     }
     const { base64Data, mimeType, isPrimary, expectedGender } = params;
     const controller = new AbortController();

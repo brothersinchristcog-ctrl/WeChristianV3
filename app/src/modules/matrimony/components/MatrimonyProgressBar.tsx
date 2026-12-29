@@ -5,7 +5,7 @@ import { useTheme, FONT_STYLE_OPTIONS } from '../../../context/ThemeContext';
 import { getProfileSubjectFromContext } from '../utils/profileSubject';
 
 const ORANGE = '#EA580C';
-const LETTERS = ['R', 'H', 'E', 'M', 'A'];
+const STEPS = ['1', '2', '3', '4', '5'];
 
 const STEP_ROUTES: Record<number, string> = {
   1: 'MatrimonyBasicDetails',
@@ -16,7 +16,7 @@ const STEP_ROUTES: Record<number, string> = {
 };
 
 interface MatrimonyProgressBarProps {
-  /** 1-based index: 1 = R, 2 = H, 3 = E, 4 = M, 5 = A */
+  /** 1-based index: 1, 2, 3, 4, 5 */
   currentStep: 1 | 2 | 3 | 4 | 5;
 }
 
@@ -41,14 +41,14 @@ export default function MatrimonyProgressBar({ currentStep }: MatrimonyProgressB
   return (
     <View style={styles.wrapper}>
       <View style={styles.container}>
-        {LETTERS.map((letter, idx) => {
+        {STEPS.map((label, idx) => {
           const stepNum = idx + 1;
           const isCompleted = stepNum < currentStep;
           const isActive = stepNum === currentStep;
           const isClickable = isCompleted;
 
           return (
-            <React.Fragment key={letter}>
+            <React.Fragment key={label}>
               <TouchableOpacity
                 disabled={!isClickable}
                 onPress={() => handleStepPress(stepNum)}
@@ -80,11 +80,11 @@ export default function MatrimonyProgressBar({ currentStep }: MatrimonyProgressB
                     },
                   ]}
                 >
-                  {letter}
+                  {label}
                 </Text>
               </TouchableOpacity>
 
-              {idx < LETTERS.length - 1 && (
+              {idx < STEPS.length - 1 && (
                 <View
                   style={[
                     styles.connector,
