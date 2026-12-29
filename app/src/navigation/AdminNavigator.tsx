@@ -296,7 +296,7 @@ export default function AdminNavigator({ navigation, route }: any) {
     { name: 'Volunteer Management', icon: HeartHandshake, component: AdminVolunteerManagement },
     { name: 'Kids Ministry', icon: Baby, component: AdminKidsMinistryHub },
     { name: 'Job Circle', icon: Briefcase, component: AdminJobCircleDashboard },
-    { name: 'We Christian Matrimony', icon: HeartHandshake, component: AdminMatrimonyScreen },
+    ...(isPlatformSuperAdmin ? [{ name: 'We Christian Matrimony', icon: HeartHandshake, component: AdminMatrimonyScreen }] : []),
     { name: 'Members', icon: Users, component: AdminMembers },
     { name: 'Baptism', icon: Droplets, component: AdminBaptism },
     { name: 'Celebrations', icon: Gift, component: AdminCelebrations },

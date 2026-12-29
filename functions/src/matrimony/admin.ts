@@ -173,33 +173,10 @@ export async function requireMatrimonyAdminContext(request: {
     return { uid, churchId, isPlatformSuperAdmin: true };
   }
 
-  const [memberSnap, churchSnap] = await Promise.all([
-    db.collection(CHURCHES_COLLECTION).doc(churchId).collection('members').doc(uid).get(),
-    db.collection(CHURCHES_COLLECTION).doc(churchId).get(),
-  ]);
-
-  const memberData = memberSnap.exists ? memberSnap.data() || {} : undefined;
-  const churchData = churchSnap.exists ? churchSnap.data() || {} : undefined;
-  const isOwnerOfChurch = Boolean(
-    churchData &&
-      [churchData.adminUid, churchData.createdBy, churchData.pastorUid, churchData.ownerUid].some(
-        (id) => String(id || '').trim() === uid
-      )
-  );
-  const userMatchesChurch =
-    String(userData.primaryChurchId || userData.churchId || '').trim() === churchId;
-
-  if (
-    isOwnerOfChurch ||
-    isAdminRoleRecord(memberData) ||
-    (userMatchesChurch && isAdminRoleRecord(userData))
-  ) {
-    return { uid, churchId, isPlatformSuperAdmin: false };
-  }
-
+  // All Matrimony profiles are managed exclusively by WeChristian App Admin (Super Admin).
   throw new HttpsError(
     'permission-denied',
-    'Only authorized Church Administrators can perform this action.'
+    'Only WeChristian App Admin (Super Admin) can manage Matrimony profiles.'
   );
 }
 
@@ -400,15 +377,19 @@ export const getMatrimonyAdminDashboard = onCall({ invoker: 'public' }, async (r
   const adminCtx = await requireMatrimonyAdminContext(request);
   const db = getFirestore();
   const [snap, reportsSnap] = await Promise.all([
-    db.collection(COLLECTIONS.PROFILES).where('churchId', '==', adminCtx.churchId).get(),
-    db.collection(COLLECTIONS.REPORTS).where('churchId', '==', adminCtx.churchId).get(),
+    adminCtx.isPlatformSuperAdmin
+      ? db.collection(COLLECTIONS.PROFILES).get()
+      : db.collection(COLLECTIONS.PROFILES).where('churchId', '==', adminCtx.churchId).get(),
+    adminCtx.isPlatformSuperAdmin
+      ? db.collection(COLLECTIONS.REPORTS).get()
+      : db.collection(COLLECTIONS.REPORTS).where('churchId', '==', adminCtx.churchId).get(),
   ]);
 
   const reportMap = buildReportSummaryMap(reportsSnap.docs);
 
   return {
     success: true,
-    churchId: adminCtx.churchId,
+    churchId: adminCtx.isPlatformSuperAdmin ? 'all' : adminCtx.churchId,
     counts: buildCountsFromDocs(snap.docs, reportMap),
   };
 });
@@ -426,8 +407,12 @@ export const getMatrimonyPendingProfiles = onCall(
   const db = getFirestore();
 
   const [snap, reportsSnap] = await Promise.all([
-    db.collection(COLLECTIONS.PROFILES).where('churchId', '==', adminCtx.churchId).get(),
-    db.collection(COLLECTIONS.REPORTS).where('churchId', '==', adminCtx.churchId).get(),
+    adminCtx.isPlatformSuperAdmin
+      ? db.collection(COLLECTIONS.PROFILES).get()
+      : db.collection(COLLECTIONS.PROFILES).where('churchId', '==', adminCtx.churchId).get(),
+    adminCtx.isPlatformSuperAdmin
+      ? db.collection(COLLECTIONS.REPORTS).get()
+      : db.collection(COLLECTIONS.REPORTS).where('churchId', '==', adminCtx.churchId).get(),
   ]);
 
   const reportMap = buildReportSummaryMap(reportsSnap.docs);

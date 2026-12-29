@@ -5,9 +5,6 @@ import firestore from '@react-native-firebase/firestore';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../../../context/AuthContext';
-import { useChurch } from '../../../context/ChurchContext';
-import { isChurchMatrimonySubscribed } from '../../../services/ChurchService';
-import MatrimonySubscriptionGate from '../components/MatrimonySubscriptionGate';
 import MatrimonyBottomTabBar from '../components/MatrimonyBottomTabBar';
 import MatrimonyMenuDrawer from '../components/MatrimonyMenuDrawer';
 import { matrimonyApi } from '../services/matrimonyApi';
@@ -41,8 +38,6 @@ function MatrimonyMainTabs({ navigation }: any) {
 
 export default function MatrimonyNavigator() {
   const { user } = useAuth();
-  const { activeChurch } = useChurch();
-  const hasMatrimonyAccess = isChurchMatrimonySubscribed(activeChurch);
   const uid = user?.uid || auth().currentUser?.uid;
   const stackNavRef = useRef<any>(null);
   const sawProfileDocRef = useRef(false);
@@ -51,7 +46,7 @@ export default function MatrimonyNavigator() {
   useEffect(() => {
     sawProfileDocRef.current = false;
     lastProfileSignatureRef.current = '';
-    if (!uid || !hasMatrimonyAccess) return;
+    if (!uid) return;
 
     const unsubscribe = firestore()
       .collection('matrimony_profiles')
@@ -129,10 +124,9 @@ export default function MatrimonyNavigator() {
     return () => {
       unsubscribe();
     };
-  }, [uid, hasMatrimonyAccess]);
+  }, [uid]);
 
   useEffect(() => {
-    if (!hasMatrimonyAccess) return;
     let stopRootPresence: (() => void) | null = null;
     let activeUid: string | null = null;
 
@@ -160,16 +154,7 @@ export default function MatrimonyNavigator() {
         stopRootPresence = null;
       }
     };
-  }, [hasMatrimonyAccess]);
-
-  if (!hasMatrimonyAccess) {
-    return (
-      <MatrimonySubscriptionGate
-        mode="member"
-        churchName={activeChurch?.name}
-      />
-    );
-  }
+  }, []);
 
   return (
     <Stack.Navigator

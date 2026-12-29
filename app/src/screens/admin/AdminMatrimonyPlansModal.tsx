@@ -596,10 +596,13 @@ export default function AdminMatrimonyPlansModal({ visible, onClose, profiles = 
     [profileByUidMap, subscriptionByUidMap]
   );
 
+  const normalizeWcmCode = (raw: string) =>
+    raw.trim().toUpperCase().replace(/^RM(\d+)/, 'WCM$1');
+
   const codeByUid = (uid: string, fallbackCode?: string | null) => {
-    if (fallbackCode && fallbackCode.trim()) return fallbackCode.trim().toUpperCase();
+    if (fallbackCode && fallbackCode.trim()) return normalizeWcmCode(fallbackCode);
     const subCode = findSubscriptionByUid(uid)?.memberProfileCode;
-    if (subCode && subCode.trim()) return subCode.trim().toUpperCase();
+    if (subCode && subCode.trim()) return normalizeWcmCode(subCode);
     const found = findProfileByUid(uid);
     if (found) return getProfileCode(found);
     return `WCM${uid.slice(0, 7).toUpperCase()}`;
@@ -699,8 +702,8 @@ export default function AdminMatrimonyPlansModal({ visible, onClose, profiles = 
   <div class="a4-sheet">
     <div class="doc-header">
       <div>
-        <p class="brand-title">RHEMA MATRIMONY</p>
-        <p class="brand-sub">We Christian<br/>Official Membership Invoice</p>
+        <p class="brand-title">WE CHRISTIAN MATRIMONY</p>
+        <p class="brand-sub">Official Membership Invoice</p>
       </div>
       <div class="inv-right">
         <p class="inv-heading">INVOICE</p>
@@ -2302,8 +2305,7 @@ export default function AdminMatrimonyPlansModal({ visible, onClose, profiles = 
                     {/* A4 Header */}
                     <View style={styles.a4DocHeader}>
                       <View style={{ flex: 1, paddingRight: 10 }}>
-                        <Text style={styles.a4BrandTitle}>RHEMA MATRIMONY</Text>
-                        <Text style={styles.a4BrandSub}>We Christian</Text>
+                        <Text style={styles.a4BrandTitle}>WE CHRISTIAN MATRIMONY</Text>
                         <Text style={styles.a4BrandSub}>Official Membership Invoice</Text>
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>

@@ -1020,54 +1020,15 @@ export default function SuperAdminDashboard({ navigation }: any) {
                       })()}
                     </View>
                     
-                    {/* Matrimony Subscription Toggle + Delete Church */}
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <TouchableOpacity
-                        onPress={(e) => {
-                          e?.stopPropagation?.();
-                          handleToggleMatrimonyLicense(item);
-                        }}
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 5,
-                          paddingHorizontal: 10,
-                          paddingVertical: 6,
-                          borderRadius: 999,
-                          borderWidth: 1,
-                          backgroundColor: item.matrimonySubscription?.enabled
-                            ? 'rgba(47, 212, 128, 0.14)'
-                            : 'rgba(148, 163, 184, 0.14)',
-                          borderColor: item.matrimonySubscription?.enabled
-                            ? 'rgba(47, 212, 128, 0.45)'
-                            : 'rgba(148, 163, 184, 0.35)',
-                        }}
-                        activeOpacity={0.75}
-                      >
-                        <HeartHandshake
-                          size={13}
-                          color={item.matrimonySubscription?.enabled ? '#2fd480' : '#94a3b8'}
-                        />
-                        <Text
-                          style={{
-                            fontSize: 11,
-                            fontWeight: '700',
-                            color: item.matrimonySubscription?.enabled ? '#2fd480' : '#94a3b8',
-                          }}
-                        >
-                          {item.matrimonySubscription?.enabled ? 'Matrimony ON' : 'Matrimony OFF'}
-                        </Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity 
-                        onPress={(e) => { e?.stopPropagation?.(); setDeleteTarget({ type: 'church', id: item.id, name: item.name }); }} 
-                        style={styles.churchDeleteBtn}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        activeOpacity={0.7}
-                      >
-                        <Trash2 size={16} color="#f4556b" />
-                      </TouchableOpacity>
-                    </View>
+                    {/* Delete Church */}
+                    <TouchableOpacity 
+                      onPress={(e) => { e?.stopPropagation?.(); setDeleteTarget({ type: 'church', id: item.id, name: item.name }); }} 
+                      style={styles.churchDeleteBtn}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      activeOpacity={0.7}
+                    >
+                      <Trash2 size={16} color="#f4556b" />
+                    </TouchableOpacity>
                   </View>
                 </TouchableOpacity>
               );
