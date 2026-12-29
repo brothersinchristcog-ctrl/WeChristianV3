@@ -42,7 +42,8 @@ import {
   Plus,
   Droplets,
   HeartHandshake,
-  Baby
+  Baby,
+  Trash2
 } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -55,6 +56,8 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { Lock } from 'lucide-react-native';
+import auth from '@react-native-firebase/auth';
+import firestore from '@react-native-firebase/firestore';
 import storage from '@react-native-firebase/storage';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import { formatDateDisplay } from '../utils/DateUtils';
@@ -205,7 +208,94 @@ export default function ProfileScreen({ navigation }: any) {
   const [infoModalVisible, setInfoModalVisible] = useState(false);
   const [infoMessage, setInfoMessage] = useState('');
   const [confirmModalVisible, setConfirmModalVisible] = useState(false);
-  const [confirmConfig, setConfirmConfig] = useState<{title: string, message: string, onConfirm: () => Promise<void>, isDestructive?: boolean}>({ title: '', message: '', onConfirm: async () => {}, isDestructive: false });
+  const [confirmConfig, setConfirmConfig] = useState<{title: string, message: string, onConfirm: () => Promise<void>, isDestructive?: boolean, confirmLabel?: string}>({ title: '', message: '', onConfirm: async () => {}, isDestructive: false });
+
+  const handleDeleteAccountPress = () => {
+    setConfirmConfig({
+      title: 'Delete Account',
+      message:
+        'Are you sure you want to permanently delete your account? Your profile and church membership record will be removed and you will no longer appear as an active member. This action cannot be undone.',
+      isDestructive: true,
+      confirmLabel: 'Confirm Delete',
+      onConfirm: async () => {
+        setUpdating(true);
+        try {
+          const currentUser = auth().currentUser;
+          const targetUid = user?.uid || currentUser?.uid || '';
+          const targetChurchId =
+            activeChurch?.id || member?.churchId || (member as any)?.primaryChurchId || '';
+          const targetMemberId = member?.id || '';
+          const rawPhone = String(
+            user?.phoneNumber || member?.phone || (member as any)?.phoneNumber || ''
+          ).replace(/\D/g, '');
+          const last10Phone = rawPhone.length >= 10 ? rawPhone.slice(-10) : '';
+
+          // 1. Remove member records from the respective church so user is no longer an active member
+          if (targetChurchId) {
+            const churchRef = firestore().collection('churches').doc(targetChurchId);
+            const docIdsToDelete = new Set<string>();
+            if (targetMemberId) docIdsToDelete.add(targetMemberId);
+            if (targetUid) docIdsToDelete.add(targetUid);
+
+            const deletes: Promise<any>[] = [];
+            docIdsToDelete.forEach((docId) => {
+              deletes.push(churchRef.collection('members').doc(docId).delete().catch(() => {}));
+            });
+            if (last10Phone) {
+              deletes.push(
+                churchRef.collection('memberPhoneIndex').doc(last10Phone).delete().catch(() => {})
+              );
+              deletes.push(
+                churchRef.collection('registration_requests').doc(last10Phone).delete().catch(() => {})
+              );
+            }
+            await Promise.allSettled(deletes);
+            FirestoreService.invalidateCache(
+              ['members_all', 'admin_members', 'celebrations_all', 'related_contacts_'],
+              targetChurchId
+            );
+          }
+
+          // 2. Remove global user doc (best-effort)
+          if (targetUid) {
+            await firestore().collection('users').doc(targetUid).delete().catch(() => {});
+          }
+
+          // 3. Permanently delete Firebase Auth user account
+          let requiresRecentLogin = false;
+          if (currentUser) {
+            try {
+              await currentUser.delete();
+            } catch (authErr: any) {
+              if (authErr?.code === 'auth/requires-recent-login') {
+                requiresRecentLogin = true;
+              } else {
+                console.warn('[DeleteAccount] Auth delete warning:', authErr?.code, authErr?.message);
+              }
+            }
+          }
+
+          setConfirmModalVisible(false);
+          if (requiresRecentLogin) {
+            Alert.alert(
+              'Membership Removed',
+              'Your church membership record has been deleted. To permanently delete your login credentials, please sign in again and tap Delete Account.'
+            );
+          }
+          await signOut();
+        } catch (err: any) {
+          console.error('[DeleteAccount] Error:', err);
+          Alert.alert(
+            'Delete Failed',
+            err?.message || 'Unable to delete your account right now. Please try again.'
+          );
+        } finally {
+          setUpdating(false);
+        }
+      },
+    });
+    setConfirmModalVisible(true);
+  };
 
   const fetchProfileData = async () => {
     try {
@@ -799,6 +889,28 @@ export default function ProfileScreen({ navigation }: any) {
         >
           <LogOut size={20} color="#ffffff" style={{ marginRight: 10 }} />
           <Text style={{ color: '#ffffff', fontSize: 16, fontWeight: '700' }}>{t('profile.signOut')}</Text>
+        </TouchableOpacity>
+
+        {/* ── Delete Account Button ── */}
+        <TouchableOpacity
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: '#fef2f2',
+            borderColor: '#fecaca',
+            borderWidth: 1.5,
+            paddingVertical: 14,
+            paddingHorizontal: 28,
+            borderRadius: 100,
+            alignSelf: 'center',
+            marginBottom: 24,
+          }}
+          onPress={handleDeleteAccountPress}
+          activeOpacity={0.8}
+        >
+          <Trash2 size={18} color="#dc2626" style={{ marginRight: 8 }} />
+          <Text style={{ color: '#dc2626', fontSize: 15, fontWeight: '700' }}>Delete Account</Text>
         </TouchableOpacity>
 
         <Text style={styles.versionTxt}>
@@ -1450,7 +1562,9 @@ export default function ProfileScreen({ navigation }: any) {
                 {updating ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>{confirmConfig.isDestructive ? t('common.delete') : t('common.confirm')}</Text>
+                  <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>
+                    {confirmConfig.confirmLabel || (confirmConfig.isDestructive ? t('common.delete') : t('common.confirm'))}
+                  </Text>
                 )}
               </TouchableOpacity>
             </View>

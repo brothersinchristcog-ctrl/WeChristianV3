@@ -187,10 +187,10 @@ export default function SignUpScreen({ navigation }: any) {
               </View>
               <View style={styles.row}>
                 <View style={[styles.inputGroup, { flex: 1, marginRight: 12 }]}>
-                  <Text style={styles.inputLabel}>DATE OF BIRTH</Text>
+                  <Text style={styles.inputLabel}>DATE OF BIRTH (OPTIONAL)</Text>
                   <TouchableOpacity onPress={() => showDatePicker('dob')} activeOpacity={0.8}>
                     <View style={[styles.input, styles.dateInputContainer]}>
-                      <Text style={formData.dob ? styles.inputValue : styles.inputPlaceholder}>{formData.dob ? formData.dob.split('-').reverse().join('-') : 'DD-MM-YYYY'}</Text>
+                      <Text style={formData.dob ? styles.inputValue : styles.inputPlaceholder}>{formData.dob ? formData.dob.split('-').reverse().join('-') : 'Optional'}</Text>
                       <Calendar size={18} color="#F4D389" />
                     </View>
                   </TouchableOpacity>

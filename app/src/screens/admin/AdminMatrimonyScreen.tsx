@@ -1,6 +1,7 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Platform,
   RefreshControl,
@@ -20,7 +21,9 @@ import {
   Flag,
   HeartHandshake,
   Search,
+  Trash2,
   User,
+  UserPlus,
   X,
   XCircle,
 } from 'lucide-react-native';
@@ -92,6 +95,7 @@ export default function AdminMatrimonyScreen({ navigation }: any) {
   const [searchQuery, setSearchQuery] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [plansModalVisible, setPlansModalVisible] = useState(false);
+  const [testAction, setTestAction] = useState<'seed' | 'delete' | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -509,6 +513,108 @@ export default function AdminMatrimonyScreen({ navigation }: any) {
         )}
       </View>
 
+      {/* Test Users Controls */}
+      <View style={styles.testUsersRow}>
+        <TouchableOpacity
+          style={[
+            styles.testUserBtn,
+            styles.testUserAddBtn,
+            testAction !== null && { opacity: 0.6 },
+          ]}
+          disabled={testAction !== null}
+          activeOpacity={0.85}
+          onPress={() => {
+            Alert.alert(
+              'Add Test Users',
+              'This will create 30 test Matrimony profiles so you can test matching, interests, and chat features. Continue?',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Add 30 Users',
+                  onPress: async () => {
+                    setTestAction('seed');
+                    try {
+                      const res = await matrimonyApi.seedTestUsers(activeChurch?.id);
+                      Alert.alert(
+                        'Test Users Created',
+                        `Added ${res.createdCount} test profiles (${res.maleCount} Male, ${res.femaleCount} Female).`
+                      );
+                      fetchProfiles(filter, true, searchQuery);
+                    } catch (err: any) {
+                      Alert.alert(
+                        'Failed to Add Test Users',
+                        err?.message || 'Unable to create test users right now.'
+                      );
+                    } finally {
+                      if (mountedRef.current) setTestAction(null);
+                    }
+                  },
+                },
+              ]
+            );
+          }}
+        >
+          {testAction === 'seed' ? (
+            <ActivityIndicator size="small" color="#1a2d5a" />
+          ) : (
+            <UserPlus size={14} color="#1a2d5a" />
+          )}
+          <Text style={styles.testUserAddTxt}>
+            {testAction === 'seed' ? 'Adding...' : 'Add Test Users (30)'}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.testUserBtn,
+            styles.testUserDelBtn,
+            testAction !== null && { opacity: 0.6 },
+          ]}
+          disabled={testAction !== null}
+          activeOpacity={0.85}
+          onPress={() => {
+            Alert.alert(
+              'Delete Test Users',
+              'This will permanently remove all test Matrimony users created for testing. Real member profiles are not affected. Continue?',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Delete Test Users',
+                  style: 'destructive',
+                  onPress: async () => {
+                    setTestAction('delete');
+                    try {
+                      const res = await matrimonyApi.deleteTestUsers(activeChurch?.id);
+                      Alert.alert(
+                        'Test Users Removed',
+                        `Deleted ${res.deletedUsers} test user(s).`
+                      );
+                      fetchProfiles(filter, true, searchQuery);
+                    } catch (err: any) {
+                      Alert.alert(
+                        'Failed to Delete Test Users',
+                        err?.message || 'Unable to delete test users right now.'
+                      );
+                    } finally {
+                      if (mountedRef.current) setTestAction(null);
+                    }
+                  },
+                },
+              ]
+            );
+          }}
+        >
+          {testAction === 'delete' ? (
+            <ActivityIndicator size="small" color={RED} />
+          ) : (
+            <Trash2 size={14} color={RED} />
+          )}
+          <Text style={styles.testUserDelTxt}>
+            {testAction === 'delete' ? 'Deleting...' : 'Clear Test Users'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       {loading ? (
         <View style={styles.centerBox}>
           <ActivityIndicator size="large" color={CORAL} />
@@ -823,5 +929,41 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     textAlign: 'center',
     lineHeight: 20,
+  },
+  testUsersRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: 14,
+    marginBottom: 10,
+  },
+  testUserBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  testUserAddBtn: {
+    backgroundColor: '#C9A84C',
+    borderColor: '#B8963A',
+  },
+  testUserAddTxt: {
+    color: '#1a2d5a',
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  testUserDelBtn: {
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(220, 38, 38, 0.35)',
+  },
+  testUserDelTxt: {
+    color: RED,
+    fontSize: 12.5,
+    fontWeight: '700',
   },
 });

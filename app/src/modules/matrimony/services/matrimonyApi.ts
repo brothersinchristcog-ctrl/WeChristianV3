@@ -845,14 +845,23 @@ export const matrimonyApi = {
         // Fall back to default matches params
       }
 
+      // Stage 1: Load visible Home tab data first so initial entry renders fast
       await Promise.allSettled([
         matrimonyApi.getHomeSummary({ maxAgeMs: DEFAULT_CACHE_TTL_MS }),
         matrimonyApi.getStatus({ maxAgeMs: DEFAULT_CACHE_TTL_MS }),
+      ]);
+
+      // Stage 2: Warm Matches & Interests in the background without blocking Home
+      await Promise.allSettled([
         matrimonyApi.getMatches(
           { tab: savedTab, matchBasis: savedMode, sortBy: savedSort, filters: savedFilters, offset: 0, limit: 12 },
           { maxAgeMs: DEFAULT_CACHE_TTL_MS }
         ),
         matrimonyApi.getInterestsHub({ maxAgeMs: DEFAULT_CACHE_TTL_MS }),
+      ]);
+
+      // Stage 3: Warm Chat & Entitlements
+      await Promise.allSettled([
         matrimonyApi.getChatContacts({ maxAgeMs: DEFAULT_CACHE_TTL_MS }),
         matrimonyApi.getMemberEntitlements({ maxAgeMs: DEFAULT_CACHE_TTL_MS }),
       ]);
