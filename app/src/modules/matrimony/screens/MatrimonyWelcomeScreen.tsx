@@ -17,13 +17,25 @@ import {
   PauseCircle,
   RefreshCw,
   UserCheck,
+  Users,
   X,
 } from 'lucide-react-native';
 import { useAuth } from '../../../context/AuthContext';
 import { useTheme, FONT_STYLE_OPTIONS } from '../../../context/ThemeContext';
 import MotherTonguePickerModal from '../components/MotherTonguePickerModal';
 import { matrimonyApi, resolveMatrimonyEntryRoute } from '../services/matrimonyApi';
+import { buildProfileSubjectCopy } from '../utils/profileSubject';
 import { MatrimonyPendingRegistrationDraft, StartRegistrationResponse } from '../types/matrimony';
+
+const PROFILE_FOR_OPTIONS: { label: string; value: string; managedBy: 'self' | 'guardian' }[] = [
+  { label: 'Myself', value: 'Myself', managedBy: 'self' },
+  { label: 'Son', value: 'Son', managedBy: 'guardian' },
+  { label: 'Daughter', value: 'Daughter', managedBy: 'guardian' },
+  { label: 'Brother', value: 'Brother', managedBy: 'guardian' },
+  { label: 'Sister', value: 'Sister', managedBy: 'guardian' },
+  { label: 'Relative', value: 'Relative', managedBy: 'guardian' },
+  { label: 'Friend', value: 'Friend', managedBy: 'guardian' },
+];
 
 const ORANGE = '#EA580C';
 const ORANGE_BORDER = '#FDBA74';
@@ -54,12 +66,18 @@ export default function MatrimonyWelcomeScreen({ navigation, route }: any) {
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<StartRegistrationResponse | null>(preloadedData || null);
 
-  const [selectedMyself, setSelectedMyself] = useState(false);
+  const [selectedProfileFor, setSelectedProfileFor] = useState<string | null>(null);
   const [baptized, setBaptized] = useState<boolean | null>(null);
   const [motherTongue, setMotherTongue] = useState<string>(
     preloadedData?.profile?.motherTongue || member?.motherTongue || ''
   );
   const [dropdownVisible, setDropdownVisible] = useState(false);
+
+  const selectedOption = PROFILE_FOR_OPTIONS.find((o) => o.value === selectedProfileFor) || null;
+  const subjectCopy = buildProfileSubjectCopy(
+    selectedOption?.managedBy || 'self',
+    selectedOption?.value || 'Myself'
+  );
 
   const loadEligibility = useCallback(async (force = false) => {
     setLoading(true);
@@ -116,13 +134,13 @@ export default function MatrimonyWelcomeScreen({ navigation, route }: any) {
     }
   }, [preloadedData, loadEligibility]);
 
-  const canContinue = selectedMyself && baptized !== null && motherTongue.trim().length > 0;
+  const canContinue = Boolean(selectedOption) && baptized !== null && motherTongue.trim().length > 0;
 
   const handleContinue = () => {
-    if (!canContinue || !data) return;
+    if (!canContinue || !data || !selectedOption) return;
     const trimmedMt = motherTongue.trim();
 
-    if (member && member.motherTongue !== trimmedMt) {
+    if (selectedOption.managedBy === 'self' && member && member.motherTongue !== trimmedMt) {
       setMember({ ...member, motherTongue: trimmedMt });
     }
 
@@ -132,8 +150,8 @@ export default function MatrimonyWelcomeScreen({ navigation, route }: any) {
       welcome: {
         motherTongue: trimmedMt,
         baptized: Boolean(baptized),
-        managedBy: 'self',
-        createdFor: 'Myself',
+        managedBy: selectedOption.managedBy,
+        createdFor: selectedOption.value,
       },
     };
 
@@ -257,43 +275,52 @@ export default function MatrimonyWelcomeScreen({ navigation, route }: any) {
                 I am creating this profile for
               </Text>
               <View style={styles.pillRow}>
-                <TouchableOpacity
-                  style={[
-                    styles.optionPill,
-                    {
-                      backgroundColor: selectedMyself
-                        ? isDark
-                          ? 'rgba(234, 88, 12, 0.22)'
-                          : 'rgba(234, 88, 12, 0.12)'
-                        : colors.surface,
-                      borderColor: selectedMyself ? ORANGE : ORANGE_BORDER,
-                    },
-                  ]}
-                  onPress={() => setSelectedMyself((prev) => !prev)}
-                  activeOpacity={0.85}
-                >
-                  <UserCheck size={16} color={selectedMyself ? (isDark ? '#FDBA74' : '#C2410C') : ORANGE} />
-                  <Text
-                    style={[
-                      styles.optionPillText,
-                      {
-                        color: selectedMyself ? (isDark ? '#FDBA74' : '#C2410C') : colors.text,
-                        fontFamily,
-                        fontSize: scaleFont(15),
-                      },
-                    ]}
-                  >
-                    Myself
-                  </Text>
-                </TouchableOpacity>
+                {PROFILE_FOR_OPTIONS.map((opt) => {
+                  const isSelected = selectedProfileFor === opt.value;
+                  const IconComp = opt.value === 'Myself' ? UserCheck : Users;
+                  return (
+                    <TouchableOpacity
+                      key={opt.value}
+                      style={[
+                        styles.optionPill,
+                        {
+                          backgroundColor: isSelected
+                            ? isDark
+                              ? 'rgba(234, 88, 12, 0.22)'
+                              : 'rgba(234, 88, 12, 0.12)'
+                            : colors.surface,
+                          borderColor: isSelected ? ORANGE : ORANGE_BORDER,
+                        },
+                      ]}
+                      onPress={() => {
+                        setSelectedProfileFor((prev) => (prev === opt.value ? null : opt.value));
+                      }}
+                      activeOpacity={0.85}
+                    >
+                      <IconComp size={15} color={isSelected ? (isDark ? '#FDBA74' : '#C2410C') : ORANGE} />
+                      <Text
+                        style={[
+                          styles.optionPillText,
+                          {
+                            color: isSelected ? (isDark ? '#FDBA74' : '#C2410C') : colors.text,
+                            fontFamily,
+                            fontSize: scaleFont(14.5),
+                          },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </View>
 
-            {selectedMyself && (
+            {selectedOption && (
               <>
                 <View style={styles.questionSection}>
                   <Text style={[styles.questionTitle, { color: colors.text, fontFamily, fontSize: scaleFont(16) }]}>
-                    Have you baptized?
+                    {subjectCopy.baptizedQuestion}
                   </Text>
                   <View style={styles.pillRow}>
                     {[
@@ -353,7 +380,7 @@ export default function MatrimonyWelcomeScreen({ navigation, route }: any) {
                           },
                         ]}
                       >
-                        Your mother tongue
+                        {subjectCopy.motherTongueLabel}
                       </Text>
                       <TouchableOpacity
                         style={[
@@ -376,7 +403,7 @@ export default function MatrimonyWelcomeScreen({ navigation, route }: any) {
                             },
                           ]}
                         >
-                          {motherTongue || 'Select your mother tongue'}
+                          {motherTongue || subjectCopy.motherTonguePlaceholder}
                         </Text>
 
                         <View style={styles.dropdownIcons}>

@@ -182,16 +182,16 @@ export function buildProfileSubjectCopy(
 
   const rawRel = (createdFor || 'Relative').trim();
   const relKey = rawRel.toLowerCase();
-  const isSpecific = ['son', 'daughter', 'brother', 'sister'].includes(relKey);
-  const relationLabel = isSpecific ? rawRel : 'Family Member';
-  const relationLower = isSpecific ? relKey : 'family member';
-  const nounLower = isSpecific ? `your ${relationLower}` : 'your family member';
+  const isSpecific = ['son', 'daughter', 'brother', 'sister', 'friend'].includes(relKey);
+  const relationLabel = isSpecific ? rawRel : 'Relative';
+  const relationLower = isSpecific ? relKey : 'relative';
+  const nounLower = isSpecific ? `your ${relationLower}` : 'your relative';
   const nounCap = isSpecific
     ? `Your ${relationLower.charAt(0).toUpperCase()}${relationLower.slice(1)}`
-    : 'Your Family Member';
+    : 'Your Relative';
   const ownerPrefixCap = isSpecific
     ? `${relationLabel}'s`
-    : "Family member's";
+    : "Relative's";
   const possessive = `${nounLower}'s`;
   const possessiveCap = isSpecific
     ? `Your ${relationLower}'s`
