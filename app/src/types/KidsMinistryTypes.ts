@@ -309,7 +309,7 @@ export interface KidsProgramVisualMeta {
 
 const KIDS_PROGRAM_3D_ICONS = {
   sunday_school: require('../../assets/kids_cat_lessons.png'),
-  vbs: require('../../assets/admin_cards/church_branches.png'),
+  vbs: require('../../assets/admin_cards/church_branches.jpg'),
   special_meeting: require('../../assets/admin_cards/celebrations.png'),
   childrens_worship: require('../../assets/kids_cat_songs.png'),
   summer_camp: require('../../assets/admin_cards/new_event.png'),
