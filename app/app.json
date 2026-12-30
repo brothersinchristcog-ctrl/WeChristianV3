@@ -127,6 +127,7 @@
         }
       ],
       "./withRazorpayPatch.js",
+      "./withAllowNonModularIncludes.js",
       "expo-font",
       [
         "expo-location",
