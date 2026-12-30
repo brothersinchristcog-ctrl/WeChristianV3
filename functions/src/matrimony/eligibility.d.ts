@@ -1,0 +1,37 @@
+import { Firestore } from 'firebase-admin/firestore';
+export declare function resolveMemberChurchContext(db: Firestore, uid: string, preferredChurchId?: string): Promise<{
+    churchId: string;
+    memberRef: FirebaseFirestore.DocumentReference;
+    memberSnap: FirebaseFirestore.DocumentSnapshot | null;
+}>;
+export interface MemberEligibilityResult {
+    eligible: boolean;
+    reasons: string[];
+    banReason?: string;
+    uid: string;
+    churchId: string;
+    age: number | null;
+    prefilled: {
+        displayName: string;
+        firstName: string;
+        lastName: string;
+        gender: string;
+        maritalStatus: string;
+        motherTongue?: string | undefined;
+        city: string;
+        state: string;
+        country: string;
+        zip?: string | undefined;
+        baptized: boolean;
+        baptismDate?: string | undefined;
+        baptismChurch?: string | undefined;
+        existingPhotoUrl?: string | undefined;
+        dob?: string | undefined;
+        phone?: string | undefined;
+        email?: string | undefined;
+        street?: string | undefined;
+    };
+}
+export declare function computeAgeFromDob(dobRaw: unknown): number | null;
+export declare function verifyRhemaMemberEligibility(uid: string, preferredChurchId?: string): Promise<MemberEligibilityResult>;
+//# sourceMappingURL=eligibility.d.ts.map

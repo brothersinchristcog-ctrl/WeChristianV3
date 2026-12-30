@@ -18,4 +18,5 @@ if (!getApps().length) {
   app = getApps()[0];
 }
 
+export const webApp = app;
 export const storage = getStorage(app);
